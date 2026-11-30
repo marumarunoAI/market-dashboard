@@ -13,7 +13,7 @@
  },
  "gold": {
   "ok": true,
-  "last": "2026-11-29"
+  "last": "2026-11-30"
  },
  "btc_backfill": {
   "ok": true,
@@ -25,7 +25,7 @@
  },
  "dxy": {
   "ok": true,
-  "last": "2026-11-29"
+  "last": "2026-11-30"
  },
  "usdbroad": {
   "ok": true,
@@ -51,6 +51,6 @@
   "ok": true,
   "last": "2026-11-27"
  },
- "_fetched_at": "2026-11-30T01:41Z",
+ "_fetched_at": "2026-11-30T05:32Z",
  "_fred_mode": "api"
 }
