@@ -1,15 +1,15 @@
 {
  "spx": {
   "ok": true,
-  "last": "2026-11-27"
+  "last": "2026-11-30"
  },
  "nvda": {
   "ok": true,
-  "last": "2026-11-27"
+  "last": "2026-11-30"
  },
  "ndx": {
   "ok": true,
-  "last": "2026-11-27"
+  "last": "2026-11-30"
  },
  "gold": {
   "ok": true,
@@ -51,6 +51,6 @@
   "ok": true,
   "last": "2026-11-30"
  },
- "_fetched_at": "2026-11-30T13:41Z",
+ "_fetched_at": "2026-11-30T17:21Z",
  "_fred_mode": "api"
 }
