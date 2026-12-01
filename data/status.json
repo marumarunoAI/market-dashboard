@@ -17,11 +17,11 @@
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-01"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-01"
  },
  "dxy": {
   "ok": true,
@@ -29,28 +29,28 @@
  },
  "usdbroad": {
   "ok": true,
-  "last": "2026-11-20"
+  "last": "2026-11-27"
  },
  "fed": {
   "ok": true,
-  "last": "2026-11-26"
+  "last": "2026-11-27"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-11-27"
+  "last": "2026-11-30"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-11-27"
+  "last": "2026-11-30"
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-11-25"
+  "last": "2026-11-27"
  },
  "vix": {
   "ok": true,
   "last": "2026-11-30"
  },
- "_fetched_at": "2026-11-30T21:04Z",
+ "_fetched_at": "2026-12-01T02:13Z",
  "_fred_mode": "api"
 }
