@@ -1,31 +1,31 @@
 {
  "spx": {
   "ok": true,
-  "last": "2026-12-01"
+  "last": "2026-12-03"
  },
  "nvda": {
   "ok": true,
-  "last": "2026-12-01"
+  "last": "2026-12-03"
  },
  "ndx": {
   "ok": true,
-  "last": "2026-12-01"
+  "last": "2026-12-03"
  },
  "gold": {
   "ok": true,
-  "last": "2026-12-02"
+  "last": "2026-12-03"
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-12-02"
+  "last": "2026-12-03"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-12-02"
+  "last": "2026-12-03"
  },
  "dxy": {
   "ok": true,
-  "last": "2026-12-02"
+  "last": "2026-12-03"
  },
  "usdbroad": {
   "ok": true,
@@ -33,24 +33,24 @@
  },
  "fed": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-01"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-02"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-02"
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-11-30"
+  "last": "2026-12-01"
  },
  "vix": {
   "ok": true,
-  "last": "2026-12-02"
+  "last": "2026-12-03"
  },
- "_fetched_at": "2026-12-02T10:57Z",
+ "_fetched_at": "2026-12-03T15:06Z",
  "_fred_mode": "api"
 }
