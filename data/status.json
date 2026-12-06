@@ -17,11 +17,11 @@
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-12-05"
+  "last": "2026-12-06"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-12-05"
+  "last": "2026-12-06"
  },
  "dxy": {
   "ok": true,
@@ -51,6 +51,6 @@
   "ok": true,
   "last": "2026-12-04"
  },
- "_fetched_at": "2026-12-05T17:16Z",
+ "_fetched_at": "2026-12-06T01:44Z",
  "_fred_mode": "api"
 }
