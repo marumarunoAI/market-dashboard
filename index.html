@@ -21,6 +21,7 @@
   .tog:not(.active) { opacity:.55; }
   .tog.bad { border-color:var(--bad); color:var(--bad); opacity:1; text-decoration:line-through; }
   .tog .note { color:var(--dim); font-size:11px; margin-left:4px; }
+  #chartwrap { position:relative; }
   #chart { position:relative; }
   #legend { position:absolute; top:6px; left:10px; z-index:3; pointer-events:none; font-size:12px; line-height:1.5; background:#0d1117cc; padding:2px 6px; border-radius:4px; }
   #legend .raw, #legend .when { color:var(--dim); }
@@ -30,7 +31,24 @@
   #status table { border-collapse:collapse; margin-top:6px; }
   #status td, #status th { padding:2px 10px 2px 0; text-align:left; font-weight:normal; }
   #status .bad { color:var(--bad); }
+  #tools { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:6px 14px; border-bottom:1px solid var(--line); }
+  #tools .tool { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  #tools .lbl { color:var(--dim); margin-right:2px; }
+  #tools select, #tools input[type=date] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:3px 6px; font:inherit; color-scheme: dark; }
+  .chip { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:12px; padding:2px 4px 2px 9px; }
+  .chip button { border:0; background:transparent; padding:0 5px; color:var(--dim); }
+  button.armed { border-color:#f2cc60; background:#f2cc6033; }
   .hint { color:var(--dim); font-size:12px; }
+  @media (max-width: 600px) {
+    /* Mobile: toggles become one horizontally scrollable row, and the legend sits in normal flow above the
+       chart instead of floating over it, so the two never overlap and the plot area stays clear. */
+    #toggles { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; gap:12px; padding:6px 10px; }
+    #toggles .cat { flex-wrap:nowrap; }
+    #toggles button { white-space:nowrap; }
+    header, #tools { padding-left:10px; padding-right:10px; }
+    #legend { position:static; display:block; background:transparent; padding:4px 10px; }
+    #legend:empty { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -38,11 +56,22 @@
   <h1>Market Compare</h1>
   <div class="group" id="ranges"></div>
   <div class="group" id="intervals"></div>
-  <span class="hint">% axis = change from leftmost visible bar · own-scale indicators get their own pane</span>
+  
 </header>
 <div id="toggles"></div>
-<div id="chart"><div id="legend"></div><div id="loading" hidden></div></div>
+<div id="tools">
+  <div class="tool" id="ratioTool"><span class="lbl">Ratio</span>
+    <select id="ratioA" aria-label="Ratio numerator"></select><span>/</span><select id="ratioB" aria-label="Ratio denominator"></select>
+    <button id="ratioAdd">Add</button><span id="ratioList"></span></div>
+  <div class="tool" id="baseTool"><span class="lbl">Base date</span>
+    <input type="date" id="baseDate" aria-label="Base date (UTC)">
+    <button id="basePick" title="Then click a point on the chart">Pick on chart</button>
+    <button id="baseReset">Reset</button><span class="hint" id="baseInfo"></span>
+    <span class="hint">· ratio A/B gets its own pane · own-scale indicators keep their own pane</span></div>
+</div>
+<div id="chartwrap"><div id="legend"></div><div id="chart"><div id="loading" hidden></div></div></div>
 <details id="status"><summary>Data status</summary><div id="statusBody">loading…</div></details>
+<script src="calc.js"></script>
 <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="app.js"></script>
 </body>

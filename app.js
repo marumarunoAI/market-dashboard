@@ -9,7 +9,10 @@ const OWN_PANE_PX = 120;
 const MIN_BAR_SPACING = 0; // px per bar; LWC default 0.5 (and even 0.001) stops zoom-out before the oldest bar (Fed 1954)
 const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
 
-const state = { range: '5Y', interval: 'd1', data: {}, errors: {}, status: {} };
+const state = { range: '5Y', interval: 'd1', data: {}, errors: {}, status: {},
+  ratios: [],        // [{ a, b }] drawn as A/B in their own pane
+  baseTime: null,    // rebase: unix seconds (UTC); null = default (% from leftmost visible bar)
+  pickBase: false }; // "Pick on chart" armed
 let chart, indicators;
 
 // Remember range / interval / enabled indicators in this browser (localStorage; ignored if unavailable).
@@ -22,6 +25,7 @@ function savePrefs() {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
       range: state.range, interval: state.interval,
       on: Object.fromEntries(indicators.map(i => [i.id, !!i.on])),
+      ratios: state.ratios, baseTime: state.baseTime,
     }));
   } catch { /* private mode etc. */ }
 }
@@ -30,6 +34,9 @@ function applyPrefs() {
   if (Object.hasOwn(RANGES, p.range)) state.range = p.range;
   if (p.interval === 'd1' || p.interval === 'h4') state.interval = p.interval;
   if (p.on && typeof p.on === 'object') for (const ind of indicators) if (ind.id in p.on) ind.on = !!p.on[ind.id];
+  const ids = new Set(indicators.map(i => i.id));
+  if (Array.isArray(p.ratios)) state.ratios = p.ratios.filter(r => r && ids.has(r.a) && ids.has(r.b) && r.a !== r.b);
+  if (Number.isFinite(p.baseTime)) state.baseTime = p.baseTime;
 }
 const json = async (url) => {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -128,12 +135,95 @@ const fmtDate = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 // Days since the last daily bar before we call it stale. Weekly FRED series and stocks (weekends/holidays) get more slack.
 const STALE_DAYS = { binance: 2, fng: 2, yahoo: 4, fred: 5, usdbroad: 14 };
 
+const PCT_FORMAT = { type: 'custom', formatter: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`, minMove: 0.01 };
+const RATIO_COLORS = ['#ff9bce', '#ffa657', '#d2a8ff', '#7ee787', '#79c0ff', '#f2cc60'];
+const ratioId = (r) => `ratio:${r.a}/${r.b}`;
+function ratioColor(r) {
+  const i = state.ratios.findIndex(x => x.a === r.a && x.b === r.b);
+  return RATIO_COLORS[(i < 0 ? 0 : i) % RATIO_COLORS.length];
+}
+function ratioPrecision(rows) {
+  const last = Math.abs(rows.at(-1)?.[1] ?? 1);
+  return last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 5 : 8;
+}
+const fmtRatio = (v) => {
+  const a = Math.abs(v);
+  return a >= 100 ? v.toFixed(2) : a >= 1 ? v.toFixed(3) : a >= 0.01 ? v.toFixed(5) : v.toPrecision(4);
+};
+const rowValueAtOrBefore = (rows, t) => { const i = Calc.lastIndexAtOrBefore(rows, t); return i >= 0 ? rows[i][1] : undefined; };
+
+// Ratios whose two indicators are loaded (a ratio can use indicators that are toggled off).
+function activeRatios() {
+  return state.ratios.filter(r => state.data[r.a] && state.data[r.b]);
+}
+async function ensureRatioData() {
+  const ids = new Set(state.ratios.flatMap(r => [r.a, r.b]));
+  const inds = indicators.filter(i => ids.has(i.id));
+  await Promise.all(inds.map(load));
+  if (state.interval === 'h4') await Promise.all(inds.map(ensureH4));
+}
+
+// ---- ratio + base-date toolbar ----
+function drawTools() {
+  const opts = indicators.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+  const a = document.getElementById('ratioA'), b = document.getElementById('ratioB');
+  const prevA = a.value, prevB = b.value;
+  a.innerHTML = opts; b.innerHTML = opts;
+  a.value = indicators.some(i => i.id === prevA) ? prevA : (indicators.find(i => i.id === 'btc')?.id ?? indicators[0].id);
+  b.value = indicators.some(i => i.id === prevB) ? prevB : (indicators.find(i => i.id === 'gold')?.id ?? indicators[1]?.id);
+  const list = document.getElementById('ratioList');
+  list.innerHTML = '';
+  for (const r of state.ratios) {
+    const a = indicators.find(i => i.id === r.a), b = indicators.find(i => i.id === r.b);
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = `<span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ratioColor(r)}"></span>${esc(a.name)}/${esc(b.name)}`;
+    const x = document.createElement('button');
+    x.textContent = '×'; x.title = 'Remove ratio';
+    x.onclick = () => { state.ratios = state.ratios.filter(y => y !== r); savePrefs(); drawTools(); render(); };
+    chip.appendChild(x);
+    list.appendChild(chip);
+  }
+  const dateEl = document.getElementById('baseDate');
+  dateEl.value = state.baseTime != null ? fmtDate(state.baseTime) : '';
+  const pick = document.getElementById('basePick');
+  pick.classList.toggle('armed', state.pickBase);
+  pick.textContent = state.pickBase ? 'Click a point…' : 'Pick on chart';
+  document.getElementById('baseReset').disabled = state.baseTime == null;
+  document.getElementById('baseInfo').textContent = state.baseTime != null
+    ? `all lines = % change from ${fmtDate(state.baseTime)} (UTC)` : 'default: % from leftmost visible bar';
+}
+
+function setBaseTime(t) {
+  state.baseTime = t; state.pickBase = false; savePrefs(); drawTools(); render();
+}
+
+function wireTools() {
+  document.getElementById('ratioAdd').onclick = async () => {
+    const a = document.getElementById('ratioA').value, b = document.getElementById('ratioB').value;
+    if (!a || !b || a === b) return;
+    if (state.ratios.some(r => r.a === a && r.b === b)) return;
+    state.ratios.push({ a, b }); savePrefs();
+    setLoading('Loading ratio data…');
+    try { await ensureRatioData(); } finally { setLoading(null); }
+    drawTools(); render();
+  };
+  document.getElementById('baseDate').onchange = (e) => {
+    const v = e.target.value;
+    if (!v) return setBaseTime(null);
+    setBaseTime(Date.parse(v + 'T00:00:00Z') / 1000);
+  };
+  document.getElementById('basePick').onclick = () => { state.pickBase = !state.pickBase; drawTools(); };
+  document.getElementById('baseReset').onclick = () => setBaseTime(null);
+}
+
 function render() {
   const keep = chart?.timeScale().getVisibleRange();
   if (chart) chart.remove();
   const el = document.getElementById('chart');
-  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length;
-  const mainPx = Math.max(360, innerHeight - 170 - OWN_PANE_PX * Math.min(own, 2));
+  const ratios = activeRatios();
+  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length + ratios.length;
+  const mainPx = Math.max(innerWidth <= 600 ? 300 : 360, innerHeight - 170 - OWN_PANE_PX * Math.min(own, 2));
   el.style.height = `${mainPx + OWN_PANE_PX * own + 30}px`;
   chart = LWC.createChart(el, {
     autoSize: true,
@@ -150,13 +240,17 @@ function render() {
   for (const ind of indicators) {
     const d = state.data[ind.id];
     if (!ind.on || !d) continue;
-    const rows = seriesRows(d);
+    const raw = seriesRows(d);
+    const rebased = state.baseTime != null;
+    const rows = rebased ? Calc.rebaseRows(raw, state.baseTime) : raw;
     const pane = ind.scale === 'pct' ? 0 : chart.panes().length;
     const s = chart.addSeries(LWC.LineSeries, {
       color: ind.color, lineWidth: 2, title: ind.name, priceLineVisible: false,
-      priceFormat: ind.scale === 'pct' ? undefined : { type: 'price', precision: 2, minMove: 0.01 },
+      priceFormat: rebased ? PCT_FORMAT : ind.scale === 'pct' ? undefined : { type: 'price', precision: 2, minMove: 0.01 },
     }, pane);
-    s.priceScale().applyOptions({ mode: ind.scale === 'pct' ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal });
+    // Rebased %-series already hold % values, so plot them on a normal scale (LWC's percentage mode would
+    // rebase again to the leftmost visible bar).
+    s.priceScale().applyOptions({ mode: ind.scale === 'pct' && !rebased ? LWC.PriceScaleMode.Percentage : LWC.PriceScaleMode.Normal });
     s.setData(rows.map(([time, value]) => ({ time, value })));
     if (d.marks) {
       const times = new Set(rows.map(r => r[0]));
@@ -165,7 +259,27 @@ function render() {
         color: ch > 0 ? '#f85149' : '#3fb950', text: `${ch > 0 ? '+' : ''}${Math.round(ch * 100)}bp`,
       })));
     }
-    series.push([ind, s]);
+    series.push([ind, s, raw]);
+  }
+  for (const r of ratios) {
+    const a = indicators.find(i => i.id === r.a), b = indicators.find(i => i.id === r.b);
+    const raw = Calc.ratioRows(seriesRows(state.data[a.id]), seriesRows(state.data[b.id]));
+    if (!raw.length) continue;
+    const rebased = state.baseTime != null;
+    const rows = rebased ? Calc.rebaseRows(raw, state.baseTime) : raw;
+    const color = ratioColor(r);
+    const prec = ratioPrecision(raw);
+    const rs = chart.addSeries(LWC.LineSeries, {
+      color, lineWidth: 2, title: `${a.name}/${b.name}`, priceLineVisible: false,
+      priceFormat: rebased ? PCT_FORMAT : { type: 'price', precision: prec, minMove: 10 ** -prec },
+    }, chart.panes().length);
+    rs.setData(rows.map(([time, value]) => ({ time, value })));
+    series.push([{ id: ratioId(r), name: `${a.name}/${b.name}`, color, scale: 'ratio', ratio: r, rebased }, rs, raw]);
+  }
+  if (state.baseTime != null) {
+    const anchor = series.find(([ind]) => ind.scale === 'pct')?.[1];  // 0% line on the main pane
+    anchor?.createPriceLine?.({ price: 0, color: '#8b949e', lineWidth: 1, lineStyle: LWC.LineStyle.Dashed,
+      axisLabelVisible: false, title: '' });
   }
   chart.panes().forEach((p, i) => p.setStretchFactor(i ? OWN_PANE_PX : mainPx));
   if (state.intervalSwitched && keep) restoreVisibleRange(keep);
@@ -182,7 +296,7 @@ function render() {
     // plus the raw value. Own-axis indicators show the raw value only.
     const range = chart.timeScale().getVisibleRange();
     const hoverT = typeof param?.time === 'number' ? param.time : null;
-    const parts = series.map(([ind, s]) => {
+    const parts = series.map(([ind, s, raw]) => {
       const data = s.data();
       // Crosshair on a time where this series has no bar (weekend / closed session in 4H): use its last bar at or before it.
       // No crosshair: show the last bar inside the visible window (= where the right-edge axis label sits),
@@ -190,12 +304,19 @@ function render() {
       const v = param?.seriesData?.get(s)?.value ?? (hoverT != null ? valueAtOrBefore(data, hoverT) : undefined)
         ?? (range ? valueAtOrBefore(data, range.to) : undefined) ?? data.at(-1)?.value;
       let txt = v == null ? '–' : fmtNum(v);
-      if (ind.scale === 'pct' && v != null && range) {
-        const base = valueAtOrAfter(data, range.from);
-        if (base) {
-          const pct = (v / base - 1) * 100;
-          txt = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% <span class="raw">${fmtNum(v)}</span>`;
+      if ((ind.scale === 'pct' || state.baseTime != null) && v != null && range) {
+        if (state.baseTime != null) {  // plotted values are already % from the chosen base date
+          const rawV = hoverT != null ? rowValueAtOrBefore(raw, hoverT) : (range ? rowValueAtOrBefore(raw, range.to) : raw.at(-1)?.[1]);
+          txt = `${v >= 0 ? '+' : ''}${v.toFixed(2)}%${rawV != null ? ` <span class="raw">${fmtNum(rawV)}</span>` : ''}`;
+        } else {
+          const base = valueAtOrAfter(data, range.from);
+          if (base) {
+            const pct = (v / base - 1) * 100;
+            txt = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% <span class="raw">${fmtNum(v)}</span>`;
+          }
         }
+      } else if (ind.scale === 'ratio' && v != null) {
+        txt = fmtRatio(v);
       }
       return `<span style="color:${ind.color}">${esc(ind.name)}</span> ${txt}`;
     });
@@ -206,9 +327,14 @@ function render() {
       return lo ? data[lo - 1].time : data[0]?.time;
     };
     const t = hoverT ?? Math.max(...series.map(([, s]) => lastVisible(s.data()) ?? -Infinity));
-    legend.innerHTML = (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ');
+    const baseTxt = state.baseTime != null ? `<span class="when">base ${fmtDate(state.baseTime)}</span> ` : '';
+    legend.innerHTML = baseTxt + (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ');
   };
   chart.subscribeCrosshairMove(showLegend);
+  chart.subscribeClick((param) => {
+    if (!state.pickBase || typeof param?.time !== 'number') return;
+    setBaseTime(param.time);
+  });
   chart.timeScale().subscribeVisibleTimeRangeChange(() => { showLegend(lastCrosshair); drawRangeButtons(); });
   showLegend();
 }
@@ -372,12 +498,14 @@ function drawStatus() {
     state.interval = v; savePrefs();
     const needsLoad = v === 'h4' && indicators.some(i => i.on && i.source === 'binance' && state.data[i.id] && !state.data[i.id].h4 && !state.data[i.id].noH4);
     if (needsLoad) setLoading('Loading 4H data…');
-    try { await ensureVisibleH4(); } finally { setLoading(null); }
+    try { await ensureVisibleH4(); await ensureRatioData(); } finally { setLoading(null); }
     state.intervalSwitched = true;
     drawToggles(); render(); drawStatus();
   });
   drawToggles();
+  wireTools(); drawTools();
   await Promise.all(indicators.filter(i => i.on).map(load));
   await ensureVisibleH4();
-  drawToggles(); state.rangeChanged = true; render(); drawStatus();
+  await ensureRatioData();
+  drawToggles(); drawTools(); state.rangeChanged = true; render(); drawStatus();
 })();
