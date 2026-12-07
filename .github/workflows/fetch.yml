@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:                       # refetch when the indicator list or fetcher changes
     branches: [main]
-    paths: [indicators.json, fetch.py, .github/workflows/fetch.yml]
+    paths: [indicators.json, fetch.py, fetch_funding.py, .github/workflows/fetch.yml]
 permissions:
   contents: write
 concurrency: fetch
@@ -39,6 +39,10 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      - name: funding spread (public funding-rate APIs, no keys)
+        if: steps.guard.outputs.run == 'true'
+        continue-on-error: true   # a funding-API outage must not block the other data
+        run: python3 fetch_funding.py
       - name: commit data
         if: steps.guard.outputs.run == 'true'
         run: |

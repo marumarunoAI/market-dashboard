@@ -14,5 +14,10 @@
   {"id": "us10y", "name": "US10Y",            "source": "yahoo",   "symbol": "^TNX",     "category": "Rates",       "scale": "own"},
   {"id": "dgs10",  "name": "US10Y (FRED)",        "source": "fred",    "symbol": "DGS10",    "category": "Rates",       "scale": "own"},
   {"id": "vix",    "name": "VIX",              "source": "yahoo",   "symbol": "^VIX",     "category": "Sentiment",   "scale": "own"},
-  {"id": "fng",    "name": "Crypto Fear&Greed","source": "fng",     "symbol": "",         "category": "Sentiment",   "scale": "own"}
+  {"id": "fng",    "name": "Crypto Fear&Greed","source": "fng",     "symbol": "",         "category": "Sentiment",   "scale": "own"},
+  {"id": "fspread_1000pepe", "name": "1000PEPE L−B", "source": "fspread", "symbol": "1000PEPE", "category": "Funding spread", "scale": "fspread", "venues": "Lighter − Binance"},
+  {"id": "fspread_wlfi",     "name": "WLFI H−B",     "source": "fspread", "symbol": "WLFI",     "category": "Funding spread", "scale": "fspread", "venues": "Hyperliquid − Binance"},
+  {"id": "fspread_soxl",     "name": "SOXL L−A",     "source": "fspread", "symbol": "SOXL",     "category": "Funding spread", "scale": "fspread", "venues": "Lighter − Aster"},
+  {"id": "fspread_aster",    "name": "ASTER A−Y",    "source": "fspread", "symbol": "ASTER",    "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit"},
+  {"id": "fspread_lit",      "name": "LIT A−Y",      "source": "fspread", "symbol": "LIT",      "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit"}
 ]

@@ -76,6 +76,7 @@ async function binanceKlines(symbol, interval) {
 
 const FETCH = {
   yahoo: (ind) => json(`data/${ind.id}.json`),
+  fspread: (ind) => json(`data/${ind.id}.json`),   // cross-venue funding spread, written by fetch_funding.py (Actions)
   fred: (ind) => json(`data/${ind.id}.json`),
   fng: async () => {
     const r = await json('https://api.alternative.me/fng/?limit=0&format=json');
@@ -133,9 +134,11 @@ async function load(ind) {
 
 const fmtDate = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 // Days since the last daily bar before we call it stale. Weekly FRED series and stocks (weekends/holidays) get more slack.
-const STALE_DAYS = { binance: 2, fng: 2, yahoo: 4, fred: 5, usdbroad: 14 };
+const STALE_DAYS = { binance: 2, fng: 2, yahoo: 4, fred: 5, usdbroad: 14, fspread: 3 };
 
 const PCT_FORMAT = { type: 'custom', formatter: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`, minMove: 0.01 };
+const BP_FORMAT = { type: 'custom', formatter: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} bp`, minMove: 0.1 };
+const fundingOn = () => indicators.filter(i => i.on && i.scale === 'fspread' && state.data[i.id]);
 const RATIO_COLORS = ['#ff9bce', '#ffa657', '#d2a8ff', '#7ee787', '#79c0ff', '#f2cc60'];
 const ratioId = (r) => `ratio:${r.a}/${r.b}`;
 function ratioColor(r) {
@@ -165,7 +168,7 @@ async function ensureRatioData() {
 
 // ---- ratio + base-date toolbar ----
 function drawTools() {
-  const opts = indicators.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+  const opts = indicators.filter(i => i.scale !== 'fspread').map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
   const a = document.getElementById('ratioA'), b = document.getElementById('ratioB');
   const prevA = a.value, prevB = b.value;
   a.innerHTML = opts; b.innerHTML = opts;
@@ -222,7 +225,7 @@ function render() {
   if (chart) chart.remove();
   const el = document.getElementById('chart');
   const ratios = activeRatios();
-  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length + ratios.length;
+  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length + ratios.length + (fundingOn().length ? 1 : 0);
   const mainPx = Math.max(innerWidth <= 600 ? 300 : 360, innerHeight - 170 - OWN_PANE_PX * Math.min(own, 2));
   el.style.height = `${mainPx + OWN_PANE_PX * own + 30}px`;
   chart = LWC.createChart(el, {
@@ -239,7 +242,7 @@ function render() {
   const series = [];
   for (const ind of indicators) {
     const d = state.data[ind.id];
-    if (!ind.on || !d) continue;
+    if (!ind.on || !d || ind.scale === 'fspread') continue;   // funding spreads: own shared pane below
     const raw = seriesRows(d);
     const rebased = state.baseTime != null;
     const rows = rebased ? Calc.rebaseRows(raw, state.baseTime) : raw;
@@ -260,6 +263,32 @@ function render() {
       })));
     }
     series.push([ind, s, raw]);
+  }
+  // Funding-spread group: all enabled pairs share ONE pane (bp per Taipei day). Each pair draws its daily
+  // spread (thin) and its 30-day rolling mean (thick). Daily-only data, so it is the same in 1D and 4H view.
+  const fs = fundingOn();
+  if (fs.length) {
+    const pane = chart.panes().length;
+    let zeroDone = false;
+    for (const ind of fs) {
+      const d = state.data[ind.id];
+      const daily = chart.addSeries(LWC.LineSeries, {
+        color: ind.color + '80', lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
+        priceFormat: BP_FORMAT,
+      }, pane);
+      daily.setData(d.d1.map(([time, value]) => ({ time, value })));
+      const ma = chart.addSeries(LWC.LineSeries, {
+        color: ind.color, lineWidth: 2, title: `${ind.name} 30d`, priceLineVisible: false,
+        priceFormat: BP_FORMAT,
+      }, pane);
+      ma.setData((d.ma30 || []).map(([time, value]) => ({ time, value })));
+      if (!zeroDone) {
+        ma.createPriceLine?.({ price: 0, color: '#8b949e', lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: false });
+        zeroDone = true;
+      }
+      series.push([{ ...ind, scale: 'fspread', part: 'daily' }, daily, d.d1]);
+      series.push([{ ...ind, id: ind.id + ':ma30', name: `${ind.name} 30d avg`, scale: 'fspread', part: 'ma30' }, ma, d.ma30 || []]);
+    }
   }
   for (const r of ratios) {
     const a = indicators.find(i => i.id === r.a), b = indicators.find(i => i.id === r.b);
@@ -304,7 +333,7 @@ function render() {
       const v = param?.seriesData?.get(s)?.value ?? (hoverT != null ? valueAtOrBefore(data, hoverT) : undefined)
         ?? (range ? valueAtOrBefore(data, range.to) : undefined) ?? data.at(-1)?.value;
       let txt = v == null ? '–' : fmtNum(v);
-      if ((ind.scale === 'pct' || state.baseTime != null) && v != null && range) {
+      if ((ind.scale === 'pct' || state.baseTime != null) && ind.scale !== 'fspread' && v != null && range) {  // funding spread stays in bp
         if (state.baseTime != null) {  // plotted values are already % from the chosen base date
           const rawV = hoverT != null ? rowValueAtOrBefore(raw, hoverT) : (range ? rowValueAtOrBefore(raw, range.to) : raw.at(-1)?.[1]);
           txt = `${v >= 0 ? '+' : ''}${v.toFixed(2)}%${rawV != null ? ` <span class="raw">${fmtNum(rawV)}</span>` : ''}`;
@@ -317,6 +346,8 @@ function render() {
         }
       } else if (ind.scale === 'ratio' && v != null) {
         txt = fmtRatio(v);
+      } else if (ind.scale === 'fspread' && v != null) {
+        txt = `${v >= 0 ? '+' : ''}${v.toFixed(2)} bp`;
       }
       return `<span style="color:${ind.color}">${esc(ind.name)}</span> ${txt}`;
     });
@@ -450,7 +481,7 @@ function drawToggles() {
       const b = document.createElement('button');
       const err = state.errors[ind.id];
       const d = state.data[ind.id];
-      const note = err ? 'unavailable' : (state.interval === 'h4' && d && !d.h4?.length && (ind.source !== 'binance' || d.noH4)) ? '1D only' : (ind.scale === 'own' ? 'own axis' : '');
+      const note = err ? 'unavailable' : ind.scale === 'fspread' ? 'bp/day' : (state.interval === 'h4' && d && !d.h4?.length && (ind.source !== 'binance' || d.noH4)) ? '1D only' : (ind.scale === 'own' ? 'own axis' : '');
       b.className = 'tog' + (ind.on ? ' active' : '') + (err ? ' bad' : '');
       b.title = err ? `Unavailable: ${err}` : `${ind.source}:${ind.symbol || ind.id}`;
       b.innerHTML = `<span class="dot" style="background:${ind.color}"></span>${ind.name}${note ? `<span class="note">${note}</span>` : ''}`;
@@ -472,7 +503,7 @@ function drawStatus() {
     const d = state.data[ind.id], err = state.errors[ind.id];
     const last = d ? fmtDate(d.d1.at(-1)[0]) : '';
     const first = d ? fmtDate(d.d1[0][0]) : '';
-    const h4 = d?.h4?.length ? `${fmtDate(d.h4[0][0])} → ${fmtDate(d.h4.at(-1)[0])}` : (d ? 'no' : '');
+    const h4 = ind.source === 'fspread' ? 'daily only' : d?.h4?.length ? `${fmtDate(d.h4[0][0])} → ${fmtDate(d.h4.at(-1)[0])}` : (d ? 'no' : '');
     const where = ['binance', 'fng'].includes(ind.source) ? 'live (browser)' : 'Actions → data/';
     let st = err ? `<span class="bad">unavailable: ${esc(err)}</span>` : ind.fallback ? `<span class="bad">${esc(ind.fallback)}</span>` : d ? 'ok' : 'not loaded (toggle on to fetch)';
     if (d?.h4Error) st += ` <span class="bad">4H: ${esc(d.h4Error)}</span>`;

@@ -56,5 +56,26 @@
   "last": "2026-12-07"
  },
  "_fetched_at": "2026-12-07T21:25Z",
- "_fred_mode": "api"
+ "_fred_mode": "api",
+ "fspread_1000pepe": {
+  "ok": true,
+  "last": "2026-12-07"
+ },
+ "fspread_wlfi": {
+  "ok": true,
+  "last": "2026-12-07"
+ },
+ "fspread_soxl": {
+  "ok": true,
+  "last": "2026-12-07"
+ },
+ "fspread_aster": {
+  "ok": true,
+  "last": "2026-12-07"
+ },
+ "fspread_lit": {
+  "ok": true,
+  "last": "2026-12-07"
+ },
+ "_funding_fetched_at": "2026-12-07T23:14Z"
 }
