@@ -46,3 +46,8 @@ Gold is COMEX front-month futures (GC=F); PAXG is the live 4H alternative.
 GitHub scheduled runs were delayed 1–5h even when regular (2026-11-24 → 12-01, ~every 4h), and since 2026-12-02 many were dropped (gaps of 8–28h). Without new secrets, `fetch.yml` now has 3 schedule slots per 4h window (`:17`, `:37`, `:53`, staggered hours). A guard skips a *scheduled* run when `data/` was committed less than 3h ago, so extra slots do not add commits. Push / manual (`workflow_dispatch`) runs always fetch.
 
 Suggestion only (needs a decision, not implemented): an external scheduler (e.g. cron-job.org, or a machine you control) calling `workflow_dispatch` through the GitHub API on time. It needs a fine-grained token with Actions write on this repo, stored at the external service, not in the repo.
+
+## Macro indicators (round 3, 2026-12-08)
+- DXY (`DX-Y.NYB`, Yahoo), VIX (`^VIX`, Yahoo) and ETH (Binance `ETHUSDT`, Yahoo `ETH-USD` backfill) already had toggles since v1.
+- **New: US10Y** = Yahoo `^TNX` (CBOE 10-year Treasury yield index). Unlike FRED `DGS10` (daily only, usually 1–2 business days behind), Yahoo has intraday bars, so US10Y also has a 4H series. The two track each other closely (last 500 common days: mean abs. diff ≈ 0.008 pp). The FRED series stays as "US10Y (FRED)".
+- **4H view keeps long history:** Yahoo only serves ~730 days of 60m bars, so 4H series for stocks, gold, DXY, US10Y and VIX start in 2024. In 4H view the daily bars before the first 4H bar are now prepended, so 5Y/10Y/All on 4H reach as far back as on 1D and the %-from-leftmost-visible-bar base matches.

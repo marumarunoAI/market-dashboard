@@ -88,6 +88,16 @@ const FETCH = {
   },
 };
 
+// Rows for the current interval. Yahoo only keeps ~730 days of intraday bars, so in 4H view the 4H series
+// starts in 2024. Prepend the daily bars before the first 4H bar, otherwise 5Y/10Y/All on 4H silently start
+// in 2024 and the %-from-leftmost-visible-bar base differs from the 1D view.
+function seriesRows(d) {
+  if (state.interval !== 'h4' || !d.h4?.length) return d.d1;
+  const first = d.h4[0][0];
+  const older = (d.d1 || []).filter(r => r[0] < first);
+  return older.length ? [...older, ...d.h4] : d.h4;
+}
+
 // Loads Binance 4H bars for one indicator once; failures are remembered so the UI can say "1D only".
 function ensureH4(ind) {
   const d = state.data[ind.id];
@@ -140,7 +150,7 @@ function render() {
   for (const ind of indicators) {
     const d = state.data[ind.id];
     if (!ind.on || !d) continue;
-    const rows = (state.interval === 'h4' && d.h4?.length) ? d.h4 : d.d1;
+    const rows = seriesRows(d);
     const pane = ind.scale === 'pct' ? 0 : chart.panes().length;
     const s = chart.addSeries(LWC.LineSeries, {
       color: ind.color, lineWidth: 2, title: ind.name, priceLineVisible: false,
@@ -274,7 +284,7 @@ function rangeMatchesVisible() {
   if (!years) {  // All: leftmost visible bar is at (or before) the first bar of any visible series
     const first = Math.min(...indicators.filter(i => i.on && state.data[i.id]).map(i => {
       const d = state.data[i.id];
-      const rows = (state.interval === 'h4' && d.h4?.length) ? d.h4 : d.d1;
+      const rows = seriesRows(d);
       return rows[0][0];
     }));
     const lr = chart.timeScale().getVisibleLogicalRange();
