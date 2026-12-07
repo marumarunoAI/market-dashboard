@@ -1,7 +1,12 @@
 name: fetch data
 on:
   schedule:
-    - cron: '17 */4 * * *'   # every 4 hours (UTC)
+    # Target: ~every 4h. GitHub delays scheduled runs (often 1–5h) and since 2026-12-02 drops many of them
+    # (gaps of 8–28h observed), so there are 3 slots per 4h window at off-peak minutes. Extra slots that
+    # would re-fetch within MIN_REFETCH_HOURS exit early without committing (see the freshness guard below).
+    - cron: '17 */4 * * *'
+    - cron: '37 1,5,9,13,17,21 * * *'
+    - cron: '53 2,6,10,14,18,22 * * *'
   workflow_dispatch:
   push:                       # refetch when the indicator list or fetcher changes
     branches: [main]
@@ -14,10 +19,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed to see when data/ was last committed
+      - name: skip if data was refreshed recently (scheduled runs only)
+        id: guard
+        run: |
+          last=$(git log -1 --format=%ct -- data)
+          [ -n "$last" ] || last=0
+          age_h=$(( ( $(date +%s) - last ) / 3600 ))
+          echo "data/ last committed ${age_h}h ago"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$age_h" -lt "${MIN_REFETCH_HOURS}" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          MIN_REFETCH_HOURS: 3
       - run: python3 fetch.py
+        if: steps.guard.outputs.run == 'true'
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - name: commit data
+        if: steps.guard.outputs.run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

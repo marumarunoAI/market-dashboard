@@ -6,6 +6,7 @@ const COLORS = ['#58a6ff', '#3fb950', '#f2cc60', '#f0883e', '#bc8cff', '#ff7b72'
 const RANGES = { '1Y': 1, '5Y': 5, '10Y': 10, 'All': null };
 const FED_MARKS = 12; // most recent N target-rate changes marked on the Fed series
 const OWN_PANE_PX = 120;
+const MIN_BAR_SPACING = 0; // px per bar; LWC default 0.5 (and even 0.001) stops zoom-out before the oldest bar (Fed 1954)
 const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
 
 const state = { range: '5Y', interval: 'd1', data: {}, errors: {}, status: {} };
@@ -129,7 +130,9 @@ function render() {
     layout: { background: { color: '#0d1117' }, textColor: '#c9d1d9', panes: { separatorColor: '#30363d' } },
     grid: { vertLines: { color: '#161b22' }, horzLines: { color: '#161b22' } },
     rightPriceScale: { borderColor: '#30363d' },
-    timeScale: { borderColor: '#30363d', timeVisible: state.interval === 'h4' },
+    // minBarSpacing: LWC's default 0.5px/bar caps how far out you can zoom. The merged time scale holds
+    // ~26k (1D) / ~30k (4H) points, so 0.5px stopped "All"/"10Y" at ~2019 and made 1D→4H jump to ~1 year.
+    timeScale: { borderColor: '#30363d', timeVisible: state.interval === 'h4', minBarSpacing: MIN_BAR_SPACING },
     crosshair: { mode: LWC.CrosshairMode.Normal },
   });
   chart.panes()[0].setPreserveEmptyPane(true);
@@ -155,9 +158,11 @@ function render() {
     series.push([ind, s]);
   }
   chart.panes().forEach((p, i) => p.setStretchFactor(i ? OWN_PANE_PX : mainPx));
-  if (keep && !state.rangeChanged) chart.timeScale().setVisibleRange(keep);
+  if (state.intervalSwitched && keep) restoreVisibleRange(keep);
+  else if (keep && !state.rangeChanged) chart.timeScale().setVisibleRange(keep);
   else applyRange();
   state.rangeChanged = false;
+  state.intervalSwitched = false;
 
   const legend = document.getElementById('legend');
   let lastCrosshair = null;
@@ -170,7 +175,10 @@ function render() {
     const parts = series.map(([ind, s]) => {
       const data = s.data();
       // Crosshair on a time where this series has no bar (weekend / closed session in 4H): use its last bar at or before it.
-      const v = param?.seriesData?.get(s)?.value ?? (hoverT != null ? valueAtOrBefore(data, hoverT) : undefined) ?? data.at(-1)?.value;
+      // No crosshair: show the last bar inside the visible window (= where the right-edge axis label sits),
+      // not bars past the right edge (4H crypto keeps printing after the last stock bar).
+      const v = param?.seriesData?.get(s)?.value ?? (hoverT != null ? valueAtOrBefore(data, hoverT) : undefined)
+        ?? (range ? valueAtOrBefore(data, range.to) : undefined) ?? data.at(-1)?.value;
       let txt = v == null ? '–' : fmtNum(v);
       if (ind.scale === 'pct' && v != null && range) {
         const base = valueAtOrAfter(data, range.from);
@@ -181,11 +189,17 @@ function render() {
       }
       return `<span style="color:${ind.color}">${esc(ind.name)}</span> ${txt}`;
     });
-    const t = hoverT ?? Math.max(...series.map(([, s]) => s.data().at(-1)?.time ?? -Infinity));
+    const lastVisible = (data) => {
+      if (!range) return data.at(-1)?.time;
+      let lo = 0, hi = data.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (data[mid].time <= range.to) lo = mid + 1; else hi = mid; }
+      return lo ? data[lo - 1].time : data[0]?.time;
+    };
+    const t = hoverT ?? Math.max(...series.map(([, s]) => lastVisible(s.data()) ?? -Infinity));
     legend.innerHTML = (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ');
   };
   chart.subscribeCrosshairMove(showLegend);
-  chart.timeScale().subscribeVisibleTimeRangeChange(() => showLegend(lastCrosshair));
+  chart.timeScale().subscribeVisibleTimeRangeChange(() => { showLegend(lastCrosshair); drawRangeButtons(); });
   showLegend();
 }
 
@@ -210,11 +224,70 @@ function valueAtOrAfter(data, from) {
   return p && p.value !== 0 ? p.value : null;
 }
 
+// Restore a time window after the chart was rebuilt with a different bar interval. setVisibleRange can be
+// clamped by minBarSpacing; if the result does not match, fall back to logical indices of the same times.
+function setLoading(text) {
+  const el = document.getElementById('loading');
+  el.hidden = !text;
+  el.textContent = text || '';
+}
+
+function restoreVisibleRange(keep) {
+  const ts = chart.timeScale();
+  ts.setVisibleRange(keep);
+  const got = ts.getVisibleRange();
+  const tol = state.interval === 'h4' ? 4 * 3600 : 86400;
+  if (got && Math.abs(got.from - keep.from) <= tol && Math.abs(got.to - keep.to) <= tol) return;
+  const from = ts.timeToIndex?.(Math.round(keep.from), true);
+  const to = ts.timeToIndex?.(Math.round(keep.to), true);
+  if (from != null && to != null && to > from) ts.setVisibleLogicalRange({ from, to });
+}
+
 function applyRange() {
   const years = RANGES[state.range];
-  if (!years) return chart.timeScale().fitContent();
+  if (!years) {  // All = logical indices 0..last. When the range changes a lot in one step (e.g. 5Y → All),
+    // LWC can clamp the result short of index 0, so re-apply until the left edge reaches 0 (max 4 tries).
+    const ts = chart.timeScale();
+    const settle = (tries) => {
+      if (state.range !== 'All') return;
+      const lr = ts.getVisibleLogicalRange();
+      if (lr && lr.from > 0 && tries < 4) {
+        ts.setVisibleLogicalRange({ from: 0, to: lr.to });
+        setTimeout(() => settle(tries + 1), 80);
+      } else drawRangeButtons();
+    };
+    ts.fitContent();
+    setTimeout(() => settle(0), 80);
+    return;
+  }
   const to = Date.now() / 1000;
   chart.timeScale().setVisibleRange({ from: to - years * 365.25 * 86400, to });
+}
+
+// Highlight the range button only while the visible window still matches it; after manual zoom/pan none is active.
+function rangeMatchesVisible() {
+  if (!chart) return state.range;
+  const vr = chart.timeScale().getVisibleRange();
+  if (!vr) return state.range;
+  const day = 86400;
+  const years = RANGES[state.range];
+  if (!years) {  // All: leftmost visible bar is at (or before) the first bar of any visible series
+    const first = Math.min(...indicators.filter(i => i.on && state.data[i.id]).map(i => {
+      const d = state.data[i.id];
+      const rows = (state.interval === 'h4' && d.h4?.length) ? d.h4 : d.d1;
+      return rows[0][0];
+    }));
+    const lr = chart.timeScale().getVisibleLogicalRange();
+    return (lr && lr.from <= 0.5) || vr.from <= first + 7 * day ? 'All' : null;
+  }
+  const span = (vr.to - vr.from) / (365.25 * day);
+  return Math.abs(span - years) <= 0.08 * years ? state.range : null;
+}
+function drawRangeButtons() {
+  const shown = rangeMatchesVisible();
+  buttons('ranges', Object.keys(RANGES).map(k => [k, k]), () => shown, (v) => {
+    state.range = v; savePrefs(); applyRange(); drawRangeButtons();
+  });
 }
 
 function buttons(id, options, current, onPick) {
@@ -283,11 +356,15 @@ function drawStatus() {
   [indicators, state.status] = await Promise.all([json('indicators.json'), json('data/status.json').catch(() => ({}))]);
   indicators.forEach((ind, i) => { ind.color ||= COLORS[i % COLORS.length]; });
   applyPrefs();
-  buttons('ranges', Object.keys(RANGES).map(k => [k, k]), () => state.range, (v) => { state.range = v; savePrefs(); applyRange(); });
+  drawRangeButtons();
   buttons('intervals', [['d1', '1D'], ['h4', '4H']], () => state.interval, async (v) => {
+    if (v === state.interval) return;
     state.interval = v; savePrefs();
-    await ensureVisibleH4();
-    drawToggles(); render(); drawStatus();  // keep the visible time window when switching 1D/4H
+    const needsLoad = v === 'h4' && indicators.some(i => i.on && i.source === 'binance' && state.data[i.id] && !state.data[i.id].h4 && !state.data[i.id].noH4);
+    if (needsLoad) setLoading('Loading 4H data…');
+    try { await ensureVisibleH4(); } finally { setLoading(null); }
+    state.intervalSwitched = true;
+    drawToggles(); render(); drawStatus();
   });
   drawToggles();
   await Promise.all(indicators.filter(i => i.on).map(load));

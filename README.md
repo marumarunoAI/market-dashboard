@@ -35,3 +35,14 @@ Gold is COMEX front-month futures (GC=F); PAXG is the live 4H alternative.
 - **Saved view:** range, interval and enabled indicators are remembered in the browser (localStorage `market-dashboard:prefs:v1`).
 - **Data status:** new "Last bar age" column flags stale series, and the Actions fetch time shows how many hours ago it ran (red if > 12h; GitHub's 4h schedule often runs late).
 - `fetch.py` tries `query1.finance.yahoo.com` if `query2` fails. Offline tests: `python3 -m pytest -q tests`.
+
+## Browser behaviour (round 2, 2026-12-08)
+- **1D ↔ 4H keeps the visible window:** lightweight-charts' default `timeScale.minBarSpacing` (0.5 px/bar) capped zoom-out, because the merged time scale has ~26k (1D) / ~30–43k (4H) points. Switching 1D→4H on 5Y jumped to ~1 year, and 10Y/All stopped around 2019. `minBarSpacing: 0` plus, on interval switch, a logical-index fallback that restores the same time window. "All" is applied as logical 0…last and re-applied until the left edge reaches the oldest bar (1954-07-01), on 1D and 4H and at 1400/800/420 px widths.
+- **Range buttons reflect the chart:** a preset (1Y/5Y/10Y/All) is highlighted only while the visible window still matches it; after manual zoom/pan no preset is highlighted.
+- **Loading hint:** switching to 4H shows "Loading 4H data…" while Binance 4H history is downloaded (first time only).
+- **4H legend = right-edge axis label:** with no crosshair, the legend uses each series' last bar inside the visible window instead of bars past the right edge (4H crypto keeps printing after the last stock bar).
+
+## Scheduled fetch (round 2, 2026-12-08)
+GitHub scheduled runs were delayed 1–5h even when regular (2026-11-24 → 12-01, ~every 4h), and since 2026-12-02 many were dropped (gaps of 8–28h). Without new secrets, `fetch.yml` now has 3 schedule slots per 4h window (`:17`, `:37`, `:53`, staggered hours). A guard skips a *scheduled* run when `data/` was committed less than 3h ago, so extra slots do not add commits. Push / manual (`workflow_dispatch`) runs always fetch.
+
+Suggestion only (needs a decision, not implemented): an external scheduler (e.g. cron-job.org, or a machine you control) calling `workflow_dispatch` through the GitHub API on time. It needs a fine-grained token with Actions write on this repo, stored at the external service, not in the repo.

@@ -25,6 +25,7 @@
   #legend { position:absolute; top:6px; left:10px; z-index:3; pointer-events:none; font-size:12px; line-height:1.5; background:#0d1117cc; padding:2px 6px; border-radius:4px; }
   #legend .raw, #legend .when { color:var(--dim); }
   #legend .when { margin-right:6px; }
+  #loading { position:absolute; top:8px; right:70px; z-index:4; background:#1f6febcc; color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; pointer-events:none; }
   #status { padding:8px 14px; color:var(--dim); font-size:12px; }
   #status table { border-collapse:collapse; margin-top:6px; }
   #status td, #status th { padding:2px 10px 2px 0; text-align:left; font-weight:normal; }
@@ -40,7 +41,7 @@
   <span class="hint">% axis = change from leftmost visible bar · own-scale indicators get their own pane</span>
 </header>
 <div id="toggles"></div>
-<div id="chart"><div id="legend"></div></div>
+<div id="chart"><div id="legend"></div><div id="loading" hidden></div></div>
 <details id="status"><summary>Data status</summary><div id="statusBody">loading…</div></details>
 <script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="app.js"></script>
