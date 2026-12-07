@@ -28,3 +28,10 @@ BTC/ETH daily before Binance's first bar come from Yahoo `BTC-USD` (2014-09) / `
 FRED uses the API when the `FRED_API_KEY` secret exists, otherwise keyless `fredgraph.csv`.
 
 Gold is COMEX front-month futures (GC=F); PAXG is the live 4H alternative.
+
+## Browser behaviour (2026-12-08)
+- **Legend (TradingView-style):** shows the crosshair date/time (UTC) and, for %-axis indicators, the % change from the leftmost visible bar (same base as the % axis) plus the raw value. If a series has no bar at the crosshair time (weekend / closed session in 4H), its last earlier bar is shown instead of jumping to the latest value.
+- **Faster first load:** Binance pages (1000 bars each) are requested in parallel in fixed time windows, and Binance 4H (~20 pages) is only loaded when the 4H view is selected. Before: ~25 sequential Binance requests on load.
+- **Saved view:** range, interval and enabled indicators are remembered in the browser (localStorage `market-dashboard:prefs:v1`).
+- **Data status:** new "Last bar age" column flags stale series, and the Actions fetch time shows how many hours ago it ran (red if > 12h; GitHub's 4h schedule often runs late).
+- `fetch.py` tries `query1.finance.yahoo.com` if `query2` fails. Offline tests: `python3 -m pytest -q tests`.

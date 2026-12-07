@@ -25,11 +25,20 @@ def day(ts):  # unix seconds at UTC midnight of a YYYY-MM-DD string
     return int(datetime.strptime(ts, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
 
 
+YAHOO_HOSTS = ("query2.finance.yahoo.com", "query1.finance.yahoo.com")  # same API; try the other if one fails
+
+
 def yahoo_chart(symbol, params):
-    url = f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?{params}"
-    r = json.loads(get(url))["chart"]["result"][0]
-    closes = r["indicators"]["quote"][0]["close"]
-    return r["meta"].get("gmtoffset", 0), [(t, c) for t, c in zip(r["timestamp"], closes) if c is not None]
+    last = None
+    for host in YAHOO_HOSTS:
+        url = f"https://{host}/v8/finance/chart/{urllib.parse.quote(symbol)}?{params}"
+        try:
+            r = json.loads(get(url))["chart"]["result"][0]
+            closes = r["indicators"]["quote"][0]["close"]
+            return r["meta"].get("gmtoffset", 0), [(t, c) for t, c in zip(r["timestamp"], closes) if c is not None]
+        except Exception as e:  # network error, 4xx/5xx, or unexpected JSON shape
+            last = e
+    raise last
 
 
 def yahoo_daily(symbol):

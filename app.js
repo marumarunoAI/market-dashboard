@@ -11,23 +11,56 @@ const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.c
 const state = { range: '5Y', interval: 'd1', data: {}, errors: {}, status: {} };
 let chart, indicators;
 
+// Remember range / interval / enabled indicators in this browser (localStorage; ignored if unavailable).
+const PREFS_KEY = 'market-dashboard:prefs:v1';
+function loadPrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { return {}; }
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      range: state.range, interval: state.interval,
+      on: Object.fromEntries(indicators.map(i => [i.id, !!i.on])),
+    }));
+  } catch { /* private mode etc. */ }
+}
+function applyPrefs() {
+  const p = loadPrefs();
+  if (Object.hasOwn(RANGES, p.range)) state.range = p.range;
+  if (p.interval === 'd1' || p.interval === 'h4') state.interval = p.interval;
+  if (p.on && typeof p.on === 'object') for (const ind of indicators) if (ind.id in p.on) ind.on = !!p.on[ind.id];
+}
 const json = async (url) => {
   const r = await fetch(url, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`HTTP ${r.status} ${new URL(url, location.href).host}`);
   return r.json();
 };
 
+const BINANCE_FIRST_MS = Date.UTC(2017, 6, 1); // before Binance's first BTC/ETH bar (2017-08-17)
+const BINANCE_CONCURRENCY = 6;
+const STEP_MS = { '1d': 86400e3, '4h': 4 * 3600e3 };
+
+// Binance returns at most 1000 bars per call. Pages are cut into fixed time windows (1000 bars each)
+// so they can be requested in parallel instead of walking forward one page at a time.
 async function binanceKlines(symbol, interval) {
+  const step = 1000 * STEP_MS[interval];
+  const starts = [];
+  for (let t = BINANCE_FIRST_MS; t < Date.now(); t += step) starts.push(t);
   let lastErr;
   for (const host of BINANCE_HOSTS) {
     try {
-      const rows = [];
-      for (let start = 0; ; ) {
-        const page = await json(`${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${start}&limit=1000`);
-        rows.push(...page.map(k => [k[0] / 1000, +k[4]]));
-        if (page.length < 1000) return rows;
-        start = page[page.length - 1][0] + 1;
-      }
+      const pages = new Array(starts.length);
+      let next = 0;
+      const worker = async () => {
+        while (next < starts.length) {
+          const i = next++;
+          pages[i] = await json(`${host}/api/v3/klines?symbol=${symbol}&interval=${interval}&startTime=${starts[i]}&endTime=${starts[i] + step - 1}&limit=1000`);
+        }
+      };
+      await Promise.all(Array.from({ length: BINANCE_CONCURRENCY }, worker));
+      const rows = pages.flat().map(k => [k[0] / 1000, +k[4]]);
+      if (!rows.length) throw new Error('empty klines');
+      return rows;
     } catch (e) { lastErr = e; }
   }
   throw lastErr;
@@ -42,16 +75,31 @@ const FETCH = {
   },
   binance: async (ind) => {
     const backfill = ind.backfill ? json(`data/${ind.id}_backfill.json`).catch(() => ({ d1: [] })) : { d1: [] };
-    const live = Promise.all([binanceKlines(ind.symbol, '1d'), binanceKlines(ind.symbol, '4h')]);
-    const [bf, [d1, h4]] = await Promise.all([backfill, live.catch(e => {
+    // Daily only here: 4H (~20 pages) is loaded on demand when the 4H view is selected (ensureH4).
+    const [bf, d1] = await Promise.all([backfill, binanceKlines(ind.symbol, '1d').catch(e => {
       if (!ind.backfill) throw e;
       ind.fallback = `Binance unreachable (${e.message}); showing Yahoo ${ind.backfill} daily`;
-      return [[], []];
+      return null;
     })]);
+    if (d1 === null) return { d1: bf.d1, noH4: true };
     const first = d1.length ? d1[0][0] : Infinity;
-    return { d1: [...bf.d1.filter(r => r[0] < first), ...d1], h4 };
+    return { d1: [...bf.d1.filter(r => r[0] < first), ...d1] };
   },
 };
+
+// Loads Binance 4H bars for one indicator once; failures are remembered so the UI can say "1D only".
+function ensureH4(ind) {
+  const d = state.data[ind.id];
+  if (ind.source !== 'binance' || !d || d.h4 || d.noH4) return Promise.resolve();
+  d.h4Job ||= binanceKlines(ind.symbol, '4h')
+    .then(rows => { d.h4 = rows; })
+    .catch(e => { d.noH4 = true; d.h4Error = String(e.message || e); })
+    .finally(() => { d.h4Job = null; });
+  return d.h4Job;
+}
+
+const ensureVisibleH4 = () => state.interval !== 'h4' ? Promise.resolve()
+  : Promise.all(indicators.filter(i => i.on).map(ensureH4));
 
 async function load(ind) {
   if (state.data[ind.id] || state.errors[ind.id]) return;
@@ -66,6 +114,8 @@ async function load(ind) {
 }
 
 const fmtDate = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+// Days since the last daily bar before we call it stale. Weekly FRED series and stocks (weekends/holidays) get more slack.
+const STALE_DAYS = { binance: 2, fng: 2, yahoo: 4, fred: 5, usdbroad: 14 };
 
 function render() {
   const keep = chart?.timeScale().getVisibleRange();
@@ -110,14 +160,54 @@ function render() {
   state.rangeChanged = false;
 
   const legend = document.getElementById('legend');
+  let lastCrosshair = null;
   const showLegend = (param) => {
-    legend.innerHTML = series.map(([ind, s]) => {
-      const v = param?.seriesData?.get(s)?.value ?? s.data().at(-1)?.value;
-      return `<span style="color:${ind.color}">${ind.name}</span> ${v == null ? '–' : (+v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-    }).join(' &nbsp; ');
+    lastCrosshair = param?.time != null ? param : null;
+    // TradingView-style compare legend: % change from the leftmost visible bar (same base as the % axis),
+    // plus the raw value. Own-axis indicators show the raw value only.
+    const range = chart.timeScale().getVisibleRange();
+    const hoverT = typeof param?.time === 'number' ? param.time : null;
+    const parts = series.map(([ind, s]) => {
+      const data = s.data();
+      // Crosshair on a time where this series has no bar (weekend / closed session in 4H): use its last bar at or before it.
+      const v = param?.seriesData?.get(s)?.value ?? (hoverT != null ? valueAtOrBefore(data, hoverT) : undefined) ?? data.at(-1)?.value;
+      let txt = v == null ? '–' : fmtNum(v);
+      if (ind.scale === 'pct' && v != null && range) {
+        const base = valueAtOrAfter(data, range.from);
+        if (base) {
+          const pct = (v / base - 1) * 100;
+          txt = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% <span class="raw">${fmtNum(v)}</span>`;
+        }
+      }
+      return `<span style="color:${ind.color}">${esc(ind.name)}</span> ${txt}`;
+    });
+    const t = hoverT ?? Math.max(...series.map(([, s]) => s.data().at(-1)?.time ?? -Infinity));
+    legend.innerHTML = (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ');
   };
   chart.subscribeCrosshairMove(showLegend);
+  chart.timeScale().subscribeVisibleTimeRangeChange(() => showLegend(lastCrosshair));
   showLegend();
+}
+
+const fmtNum = (v) => (+v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const esc = (x) => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtTime = (t) => {
+  const iso = new Date(t * 1000).toISOString();
+  return state.interval === 'h4' ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : iso.slice(0, 10);
+};
+
+function valueAtOrBefore(data, t) {
+  let lo = 0, hi = data.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (data[mid].time <= t) lo = mid + 1; else hi = mid; }
+  return lo ? data[lo - 1].value : undefined;
+}
+
+// First point with time >= from (the leftmost visible bar); if the window starts after the last bar, the last bar.
+function valueAtOrAfter(data, from) {
+  let lo = 0, hi = data.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (data[mid].time < from) lo = mid + 1; else hi = mid; }
+  const p = data[lo] ?? data.at(-1);
+  return p && p.value !== 0 ? p.value : null;
 }
 
 function applyRange() {
@@ -151,13 +241,14 @@ function drawToggles() {
       const b = document.createElement('button');
       const err = state.errors[ind.id];
       const d = state.data[ind.id];
-      const note = err ? 'unavailable' : (state.interval === 'h4' && d && !d.h4?.length) ? '1D only' : (ind.scale === 'own' ? 'own axis' : '');
+      const note = err ? 'unavailable' : (state.interval === 'h4' && d && !d.h4?.length && (ind.source !== 'binance' || d.noH4)) ? '1D only' : (ind.scale === 'own' ? 'own axis' : '');
       b.className = 'tog' + (ind.on ? ' active' : '') + (err ? ' bad' : '');
       b.title = err ? `Unavailable: ${err}` : `${ind.source}:${ind.symbol || ind.id}`;
       b.innerHTML = `<span class="dot" style="background:${ind.color}"></span>${ind.name}${note ? `<span class="note">${note}</span>` : ''}`;
       b.onclick = async () => {
         ind.on = !ind.on;
-        if (ind.on) { b.textContent = ind.name + ' …'; await load(ind); }
+        if (ind.on) { b.textContent = ind.name + ' …'; await load(ind); await ensureVisibleH4(); }
+        savePrefs();
         drawToggles(); render(); drawStatus();
       };
       g.appendChild(b);
@@ -174,19 +265,32 @@ function drawStatus() {
     const first = d ? fmtDate(d.d1[0][0]) : '';
     const h4 = d?.h4?.length ? `${fmtDate(d.h4[0][0])} → ${fmtDate(d.h4.at(-1)[0])}` : (d ? 'no' : '');
     const where = ['binance', 'fng'].includes(ind.source) ? 'live (browser)' : 'Actions → data/';
-    const st = err ? `<span class="bad">unavailable: ${err}</span>` : ind.fallback ? `<span class="bad">${ind.fallback}</span>` : d ? 'ok' : 'not loaded (toggle on to fetch)';
-    return `<tr><td>${ind.name}</td><td>${ind.source} ${ind.symbol}</td><td>${where}</td><td>${first} → ${last}</td><td>4H: ${h4}</td><td>${st}</td></tr>`;
+    let st = err ? `<span class="bad">unavailable: ${esc(err)}</span>` : ind.fallback ? `<span class="bad">${esc(ind.fallback)}</span>` : d ? 'ok' : 'not loaded (toggle on to fetch)';
+    if (d?.h4Error) st += ` <span class="bad">4H: ${esc(d.h4Error)}</span>`;
+    const age = d ? (Date.now() / 1000 - d.d1.at(-1)[0]) / 86400 : null;
+    const limit = STALE_DAYS[ind.id] ?? STALE_DAYS[ind.source] ?? 4;
+    const ageTxt = age == null ? '' : `<span class="${age > limit ? 'bad' : ''}">${age.toFixed(1)}d${age > limit ? ' stale' : ''}</span>`;
+    return `<tr><td>${esc(ind.name)}</td><td>${esc(ind.source)} ${esc(ind.symbol)}</td><td>${where}</td><td>${first} → ${last}</td><td>${ageTxt}</td><td>4H: ${h4}</td><td>${st}</td></tr>`;
   }).join('');
+  const fetched = s._fetched_at ? Date.parse(s._fetched_at.replace('Z', ':00Z')) : NaN;
+  const fetchedAge = Number.isFinite(fetched) ? (Date.now() - fetched) / 3600e3 : null;
+  const fetchedTxt = fetchedAge == null ? '' : ` <span class="${fetchedAge > 12 ? 'bad' : ''}">(${fetchedAge.toFixed(1)}h ago${fetchedAge > 12 ? ', scheduled every 4h' : ''})</span>`;
   document.getElementById('statusBody').innerHTML =
-    `Actions data fetched ${s._fetched_at || '?'} UTC · FRED via ${s._fred_mode || '?'}<table><tr><th>Indicator</th><th>Source</th><th>Fetched by</th><th>Daily</th><th>4H</th><th>Status</th></tr>${rows}</table>`;
+    `Actions data fetched ${s._fetched_at || '?'} UTC${fetchedTxt} · FRED via ${s._fred_mode || '?'}<table><tr><th>Indicator</th><th>Source</th><th>Fetched by</th><th>Daily</th><th>Last bar age</th><th>4H</th><th>Status</th></tr>${rows}</table>`;
 }
 
 (async function main() {
   [indicators, state.status] = await Promise.all([json('indicators.json'), json('data/status.json').catch(() => ({}))]);
   indicators.forEach((ind, i) => { ind.color ||= COLORS[i % COLORS.length]; });
-  buttons('ranges', Object.keys(RANGES).map(k => [k, k]), () => state.range, (v) => { state.range = v; applyRange(); });
-  buttons('intervals', [['d1', '1D'], ['h4', '4H']], () => state.interval, (v) => { state.interval = v; state.rangeChanged = true; drawToggles(); render(); });
+  applyPrefs();
+  buttons('ranges', Object.keys(RANGES).map(k => [k, k]), () => state.range, (v) => { state.range = v; savePrefs(); applyRange(); });
+  buttons('intervals', [['d1', '1D'], ['h4', '4H']], () => state.interval, async (v) => {
+    state.interval = v; savePrefs();
+    await ensureVisibleH4();
+    drawToggles(); render(); drawStatus();  // keep the visible time window when switching 1D/4H
+  });
   drawToggles();
   await Promise.all(indicators.filter(i => i.on).map(load));
+  await ensureVisibleH4();
   drawToggles(); state.rangeChanged = true; render(); drawStatus();
 })();
