@@ -57,7 +57,7 @@ class Series(unittest.TestCase):
 
     def test_hourly_events_sum_within_day(self):
         a = [(tpe(2026, 12, 7, h), 0.00001) for h in range(1, 24)] + [(tpe(2026, 12, 8), 0.00001)]  # 24 hourly incl. midnight
-        b = [(tpe(2026, 12, 7, 8), 0.0001)]
+        b = [(tpe(2026, 12, 7, 8), 0.00005), (tpe(2026, 12, 8), 0.00005)]   # 8h venue, last stamp = end of day
         out = ff.build_series(a, b, tpe(2026, 12, 8, 7))
         self.assertEqual(len(out["d1"]), 1)
         self.assertAlmostEqual(out["d1"][0][1], 24 * 0.1 - 1.0)
@@ -74,6 +74,44 @@ class Config(unittest.TestCase):
             if i["source"] == "fspread":
                 self.assertEqual(i["scale"], "fspread")
                 self.assertEqual(i["category"], "Funding spread")
+
+
+class TailCoverage(unittest.TestCase):
+    """A venue whose source stopped early must not be counted as paying 0 on the missing days."""
+
+    def _hourly(self, start, hours, rate):
+        return [(start + i * 3600, rate) for i in range(hours)]
+
+    def _8h(self, start, n, rate):
+        return [(start + i * 8 * 3600, rate) for i in range(n)]
+
+    def test_end_stamped_venue_missing_tail_is_dropped(self):
+        # Lighter hourly (start-stamped) through end of Taipei Dec 7; Binance 8h stops Nov 30 16:00 UTC
+        a = self._hourly(tpe(2026, 11, 20), 24 * 18, 0.00001)          # start-stamped hours
+        b = self._8h(tpe(2026, 11, 20), 3 * 11 + 1, 0.0001)            # through Taipei Dec 1 00:00
+        out = ff.build_series(a, b, tpe(2026, 12, 8, 7), start_stamped_a=True)
+        days = [datetime.fromtimestamp(t, TPE).strftime("%m-%d") for t, _ in out["d1"]]
+        self.assertEqual(days[-1], "11-30")
+
+    def test_lighter_start_stamp_at_23h_counts_as_full_day(self):
+        # Lighter last stamp 23:00 Taipei Dec 7 covers 23:00-24:00; Binance 8h last stamp Dec 8 00:00 Taipei
+        a = self._hourly(tpe(2026, 12, 1), 24 * 7 - 1, 0.00001)        # ...23:00 Dec 7
+        b = self._8h(tpe(2026, 12, 1), 3 * 7 + 1, 0.0001)              # ...Dec 8 00:00 Taipei
+        out = ff.build_series(a, b, tpe(2026, 12, 8, 7), start_stamped_a=True)
+        days = [datetime.fromtimestamp(t, TPE).strftime("%m-%d") for t, _ in out["d1"]]
+        self.assertEqual(days[-1], "12-07")
+
+    def test_merge_keeps_previous_days(self):
+        import tempfile
+        prev = {"d1": [[tpe(2026, 12, d), 1.0] for d in range(1, 8)]}
+        new = {"d1": [[tpe(2026, 12, d), 2.0] for d in range(1, 4)], "pair": {"symbol": "X"}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.json")
+            json.dump(prev, open(path, "w"))
+            out = ff.merge_with_previous(new, path)
+        self.assertEqual(len(out["d1"]), 7)
+        self.assertEqual([v for _, v in out["d1"]], [2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0])
+        self.assertEqual(out["pair"], {"symbol": "X"})
 
 
 if __name__ == "__main__":

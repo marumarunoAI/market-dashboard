@@ -220,12 +220,15 @@ function wireTools() {
   document.getElementById('baseReset').onclick = () => setBaseTime(null);
 }
 
+let fsPaneIndex = -1;
+
 function render() {
   const keep = chart?.timeScale().getVisibleRange();
   if (chart) chart.remove();
+  fsPaneIndex = -1;
   const el = document.getElementById('chart');
   const ratios = activeRatios();
-  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length + ratios.length + (fundingOn().length ? 1 : 0);
+  const own = indicators.filter(i => i.on && i.scale === 'own' && state.data[i.id]).length + ratios.length + (fundingOn().length ? 1.5 : 0);
   const mainPx = Math.max(innerWidth <= 600 ? 300 : 360, innerHeight - 170 - OWN_PANE_PX * Math.min(own, 2));
   el.style.height = `${mainPx + OWN_PANE_PX * own + 30}px`;
   chart = LWC.createChart(el, {
@@ -269,6 +272,7 @@ function render() {
   const fs = fundingOn();
   if (fs.length) {
     const pane = chart.panes().length;
+    fsPaneIndex = pane;
     let zeroDone = false;
     for (const ind of fs) {
       const d = state.data[ind.id];
@@ -310,10 +314,17 @@ function render() {
     anchor?.createPriceLine?.({ price: 0, color: '#8b949e', lineWidth: 1, lineStyle: LWC.LineStyle.Dashed,
       axisLabelVisible: false, title: '' });
   }
-  chart.panes().forEach((p, i) => p.setStretchFactor(i ? OWN_PANE_PX : mainPx));
-  if (state.intervalSwitched && keep) restoreVisibleRange(keep);
-  else if (keep && !state.rangeChanged) chart.timeScale().setVisibleRange(keep);
-  else applyRange();
+  // main pane empty (only own-axis / funding-spread panes on): collapse it so those panes get the room
+  const mainEmpty = series.length > 0 && !series.some(([ind, s]) => s.getPane?.().paneIndex?.() === 0);
+  // the shared funding-spread pane gets 1.5x an own-axis pane: it carries several lines and a wide bp range
+  const panes = chart.panes();
+  const fundingPane = fsPaneIndex;
+  panes.forEach((p, i) => p.setStretchFactor(i === 0 ? (mainEmpty ? 0 : mainPx) : (i === fundingPane ? OWN_PANE_PX * 1.5 : OWN_PANE_PX)));
+  try {   // lightweight-charts throws "Value is null" when the chart has no data at all (every toggle off)
+    if (state.intervalSwitched && keep) restoreVisibleRange(keep);
+    else if (keep && !state.rangeChanged) chart.timeScale().setVisibleRange(keep);
+    else applyRange();
+  } catch (e) { /* nothing to show */ }
   state.rangeChanged = false;
   state.intervalSwitched = false;
 

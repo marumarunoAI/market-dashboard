@@ -58,24 +58,24 @@
  "_fetched_at": "2026-12-07T23:29Z",
  "_fred_mode": "api",
  "fspread_1000pepe": {
-  "ok": false,
-  "error": "RuntimeError: https://fapi.binance.com/fapi/v1/fundingRate?symbol=1000PEPEUSDT&startTime=1762126167000&endTime=1796686167000&limit=1000: HTTP Error 451: "
+  "ok": true,
+  "last": "2026-12-07"
  },
  "fspread_wlfi": {
-  "ok": false,
-  "error": "RuntimeError: https://fapi.binance.com/fapi/v1/fundingRate?symbol=WLFIUSDT&startTime=1762126167000&endTime=1796686167000&limit=1000: HTTP Error 451: "
+  "ok": true,
+  "last": "2026-12-07"
  },
  "fspread_soxl": {
   "ok": true,
   "last": "2026-12-07"
  },
  "fspread_aster": {
-  "ok": false,
-  "error": "RuntimeError: https://api.bybit.com/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1762126167000&endTime=1796686167000&limit=200: HTTP Error 403: Forbidden"
+  "ok": true,
+  "last": "2026-12-07"
  },
  "fspread_lit": {
-  "ok": false,
-  "error": "RuntimeError: https://api.bybit.com/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1762126167000&endTime=1796686167000&limit=200: HTTP Error 403: Forbidden"
+  "ok": true,
+  "last": "2026-12-07"
  },
- "_funding_fetched_at": "2026-12-07T23:31Z"
+ "_funding_fetched_at": "2026-12-08T00:05Z"
 }
