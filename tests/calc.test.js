@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ratioRows, rebaseRows, baseInfo, lastIndexAtOrBefore } = require('../calc.js');
+const { ratioRows, rebaseRows, baseInfo, lastIndexAtOrBefore, percentile, robustRange, breakevenDailyBp } = require('../calc.js');
 
 const D = 86400;
 const t0 = Date.UTC(2026, 0, 1) / 1000;
@@ -64,4 +64,34 @@ test('lastIndexAtOrBefore', () => {
   assert.equal(lastIndexAtOrBefore(rows, 0), -1);
   assert.equal(lastIndexAtOrBefore(rows, 5), 1);
   assert.equal(lastIndexAtOrBefore(rows, 100), 2);
+});
+
+test('percentile: linear interpolation', () => {
+  assert.equal(percentile([1, 2, 3, 4, 5], 50), 3);
+  assert.equal(percentile([0, 10], 25), 2.5);
+  assert.equal(percentile([], 50), null);
+});
+
+test('robustRange: a few extreme spikes do not stretch the range', () => {
+  const rows = [];
+  for (let i = 0; i < 200; i++) rows.push([i, Math.sin(i / 5) * 5]);   // normal values within ±5
+  rows.push([200, 280], [201, -190]);                                   // SOXL-like spikes
+  const r = robustRange([rows], null, 1, 99, [0]);
+  assert.ok(r.maxValue < 20, `max ${r.maxValue}`);
+  assert.ok(r.minValue > -20, `min ${r.minValue}`);
+  assert.ok(r.minValue <= 0 && r.maxValue >= 0);
+});
+
+test('robustRange: only values inside the visible window count; break-even levels are included', () => {
+  const rows = [[0, 100], [10, 2], [20, 3], [30, -100]];
+  const r = robustRange([rows], { from: 5, to: 25 }, 0, 100, [-5.8]);
+  assert.ok(Math.abs(r.maxValue - 3.08) < 1e-9 || r.maxValue >= 3);
+  assert.ok(r.minValue <= -5.8);
+  assert.equal(robustRange([[]], null), null);
+});
+
+test('breakevenDailyBp: round-trip cost spread over holding days', () => {
+  assert.ok(Math.abs(breakevenDailyBp(16.09, 7) - 2.2986) < 1e-3);
+  assert.ok(Math.abs(breakevenDailyBp(40.63, 7) - 5.8043) < 1e-3);
+  assert.equal(breakevenDailyBp(10, 0), null);
 });

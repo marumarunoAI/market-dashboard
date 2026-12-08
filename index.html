@@ -34,6 +34,7 @@
   #tools { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:6px 14px; border-bottom:1px solid var(--line); }
   #tools .tool { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
   #tools .lbl { color:var(--dim); margin-right:2px; }
+  .fsdays { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
   #tools select, #tools input[type=date] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:3px 6px; font:inherit; color-scheme: dark; }
   .chip { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:12px; padding:2px 4px 2px 9px; }
   .chip button { border:0; background:transparent; padding:0 5px; color:var(--dim); }
@@ -68,6 +69,11 @@
     <button id="basePick" title="Then click a point on the chart">Pick on chart</button>
     <button id="baseReset">Reset</button><span class="hint" id="baseInfo"></span>
     <span class="hint">· ratio A/B gets its own pane · own-scale indicators keep their own pane</span></div>
+  <div class="tool" id="fsTool" hidden><span class="lbl">Funding spread</span>
+    <button id="fsClip" title="Scale the funding-spread pane to the 1st–99th percentile of the visible values, so a few extreme spikes do not flatten the lines. Hover still shows true values.">Clip extremes</button>
+    <button id="fsBE" title="Horizontal lines: round-trip cost ÷ holding days = daily funding spread needed to break even">Break-even</button>
+    <span class="fsdays"><label class="hint" for="fsBEDays">hold</label><select id="fsBEDays" aria-label="Holding days for break-even"><option>3</option><option selected>7</option><option>14</option><option>30</option></select><span class="hint">days</span></span>
+    <span class="hint" id="fsInfo"></span></div>
 </div>
 <div id="chartwrap"><div id="legend"></div><div id="chart"><div id="loading" hidden></div></div></div>
 <details id="status"><summary>Data status</summary><div id="statusBody">loading…</div></details>

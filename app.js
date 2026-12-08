@@ -6,13 +6,18 @@ const COLORS = ['#58a6ff', '#3fb950', '#f2cc60', '#f0883e', '#bc8cff', '#ff7b72'
 const RANGES = { '1Y': 1, '5Y': 5, '10Y': 10, 'All': null };
 const FED_MARKS = 12; // most recent N target-rate changes marked on the Fed series
 const OWN_PANE_PX = 120;
+const FS_BE_DAYS = [3, 7, 14, 30];
+const FS_CLIP_PCT = [1, 99];
 const MIN_BAR_SPACING = 0; // px per bar; LWC default 0.5 (and even 0.001) stops zoom-out before the oldest bar (Fed 1954)
 const BINANCE_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
 
 const state = { range: '5Y', interval: 'd1', data: {}, errors: {}, status: {},
   ratios: [],        // [{ a, b }] drawn as A/B in their own pane
   baseTime: null,    // rebase: unix seconds (UTC); null = default (% from leftmost visible bar)
-  pickBase: false }; // "Pick on chart" armed
+  pickBase: false,   // "Pick on chart" armed
+  fsClip: true,      // funding-spread pane: robust (1–99 pct) autoscale
+  fsBE: false,       // funding-spread pane: break-even threshold lines
+  fsBEDays: 7 };     // holding days for the break-even threshold
 let chart, indicators;
 
 // Remember range / interval / enabled indicators in this browser (localStorage; ignored if unavailable).
@@ -26,6 +31,7 @@ function savePrefs() {
       range: state.range, interval: state.interval,
       on: Object.fromEntries(indicators.map(i => [i.id, !!i.on])),
       ratios: state.ratios, baseTime: state.baseTime,
+      fsClip: state.fsClip, fsBE: state.fsBE, fsBEDays: state.fsBEDays,
     }));
   } catch { /* private mode etc. */ }
 }
@@ -37,6 +43,9 @@ function applyPrefs() {
   const ids = new Set(indicators.map(i => i.id));
   if (Array.isArray(p.ratios)) state.ratios = p.ratios.filter(r => r && ids.has(r.a) && ids.has(r.b) && r.a !== r.b);
   if (Number.isFinite(p.baseTime)) state.baseTime = p.baseTime;
+  if (typeof p.fsClip === 'boolean') state.fsClip = p.fsClip;
+  if (typeof p.fsBE === 'boolean') state.fsBE = p.fsBE;
+  if (FS_BE_DAYS.includes(p.fsBEDays)) state.fsBEDays = p.fsBEDays;
 }
 const json = async (url) => {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -195,6 +204,7 @@ function drawTools() {
   document.getElementById('baseReset').disabled = state.baseTime == null;
   document.getElementById('baseInfo').textContent = state.baseTime != null
     ? `all lines = % change from ${fmtDate(state.baseTime)} (UTC)` : 'default: % from leftmost visible bar';
+  drawFsTools();
 }
 
 function setBaseTime(t) {
@@ -218,6 +228,39 @@ function wireTools() {
   };
   document.getElementById('basePick').onclick = () => { state.pickBase = !state.pickBase; drawTools(); };
   document.getElementById('baseReset').onclick = () => setBaseTime(null);
+  // ---- funding-spread toolbar (visible only while a funding pair is on) ----
+  document.getElementById('fsClip').onclick = () => { state.fsClip = !state.fsClip; savePrefs(); drawTools(); render(); };
+  document.getElementById('fsBE').onclick = () => { state.fsBE = !state.fsBE; savePrefs(); drawTools(); render(); };
+  document.getElementById('fsBEDays').onchange = (e) => {
+    const v = Number(e.target.value);
+    if (FS_BE_DAYS.includes(v)) { state.fsBEDays = v; state.fsBE = true; }
+    savePrefs(); drawTools(); render();
+  };
+}
+
+// Break-even lines for enabled funding pairs that have a measured round-trip cost (indicators.json "breakeven").
+// level = sign * roundtrip_bp / holding days, where sign is the side of the chart that the carry earns on
+// (e.g. WLFI is plotted as Hyperliquid − Binance but the carry is short Binance / long Hyperliquid → sign -1).
+function fsBreakevenLevels() {
+  return fundingOn().filter(i => i.breakeven && i.breakeven.roundtrip_bp > 0).map(i => ({
+    ind: i,
+    level: i.breakeven.sign * Calc.breakevenDailyBp(i.breakeven.roundtrip_bp, state.fsBEDays),
+  }));
+}
+
+function drawFsTools() {
+  const tool = document.getElementById('fsTool');
+  const on = fundingOn().length > 0;
+  tool.hidden = !on;
+  document.getElementById('fsClip').classList.toggle('active', state.fsClip);
+  document.getElementById('fsBE').classList.toggle('active', state.fsBE);
+  document.getElementById('fsBEDays').value = String(state.fsBEDays);
+  const lv = fsBreakevenLevels();
+  document.getElementById('fsInfo').textContent = !on ? '' :
+    (state.fsBE
+      ? (lv.length ? 'break-even/day: ' + lv.map(x => `${x.ind.name} ${x.level >= 0 ? '+' : ''}${x.level.toFixed(2)} bp (${x.ind.breakeven.roundtrip_bp} bp round trip ÷ ${state.fsBEDays}d)`).join(' · ')
+                   : 'no measured round-trip cost for the enabled pairs')
+      : '');
 }
 
 let fsPaneIndex = -1;
@@ -274,16 +317,31 @@ function render() {
     const pane = chart.panes().length;
     fsPaneIndex = pane;
     let zeroDone = false;
+    // Clip extremes: autoscale to the 1st–99th percentile of the visible values (all enabled pairs,
+    // daily + 30d), keeping 0 and the break-even lines inside. Series data stay true values, so the
+    // legend/crosshair still show the real bp; only spikes beyond the range leave the pane.
+    const beLevels = state.fsBE ? fsBreakevenLevels() : [];
+    const clipProvider = state.fsClip ? (original) => {
+      const vis = chart.timeScale().getVisibleRange();
+      const rowsList = fs.flatMap(i => [state.data[i.id].d1, state.data[i.id].ma30 || []]);
+      const r = Calc.robustRange(rowsList, vis && typeof vis.from === 'number' ? vis : null,
+        FS_CLIP_PCT[0], FS_CLIP_PCT[1], [0, ...beLevels.map(x => x.level)]);
+      return r ? { priceRange: r } : original();
+    } : undefined;
+    let firstFs = null;
     for (const ind of fs) {
       const d = state.data[ind.id];
       const daily = chart.addSeries(LWC.LineSeries, {
         color: ind.color + '80', lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
         priceFormat: BP_FORMAT,
+        ...(clipProvider ? { autoscaleInfoProvider: clipProvider } : {}),
       }, pane);
+      if (!firstFs) firstFs = daily;
       daily.setData(d.d1.map(([time, value]) => ({ time, value })));
       const ma = chart.addSeries(LWC.LineSeries, {
         color: ind.color, lineWidth: 2, title: `${ind.name} 30d`, priceLineVisible: false,
         priceFormat: BP_FORMAT,
+        ...(clipProvider ? { autoscaleInfoProvider: clipProvider } : {}),
       }, pane);
       ma.setData((d.ma30 || []).map(([time, value]) => ({ time, value })));
       if (!zeroDone) {
@@ -292,6 +350,12 @@ function render() {
       }
       series.push([{ ...ind, scale: 'fspread', part: 'daily' }, daily, d.d1]);
       series.push([{ ...ind, id: ind.id + ':ma30', name: `${ind.name} 30d avg`, scale: 'fspread', part: 'ma30' }, ma, d.ma30 || []]);
+    }
+    for (const x of beLevels) {
+      firstFs?.createPriceLine?.({
+        price: x.level, color: x.ind.color, lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: true,
+        title: `${x.ind.name} BE ${state.fsBEDays}d`,
+      });
     }
   }
   for (const r of ratios) {

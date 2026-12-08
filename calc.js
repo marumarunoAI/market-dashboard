@@ -41,7 +41,39 @@
     return rows.map(([t, v]) => [t, (v / b.value - 1) * 100]);
   }
 
-  const api = { lastIndexAtOrBefore, ratioRows, baseInfo, rebaseRows };
+  // Linear-interpolated percentile (p in 0..100) of a list of finite numbers. null if empty.
+  function percentile(values, p) {
+    const v = values.filter(Number.isFinite).slice().sort((a, b) => a - b);
+    if (!v.length) return null;
+    const pos = (Math.min(Math.max(p, 0), 100) / 100) * (v.length - 1);
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    return v[lo] + (v[hi] - v[lo]) * (pos - lo);
+  }
+
+  // Robust y-range for the funding-spread pane: [loPct, hiPct] percentiles of the values inside the
+  // visible window (visible = [[from, to], ...] unix sec), widened to include the given horizontal
+  // levels (0, break-even lines) and padded by padFrac of the span. Returns null if no data.
+  function robustRange(rowsList, visible, loPct = 1, hiPct = 99, include = [], padFrac = 0.08) {
+    const vals = [];
+    for (const rows of rowsList) {
+      for (const [t, v] of rows) {
+        if (visible && (t < visible.from || t > visible.to)) continue;
+        if (Number.isFinite(v)) vals.push(v);
+      }
+    }
+    if (!vals.length) return null;
+    let lo = percentile(vals, loPct), hi = percentile(vals, hiPct);
+    for (const x of include) if (Number.isFinite(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    const span = hi - lo || Math.max(Math.abs(hi), 1);
+    return { minValue: lo - span * padFrac, maxValue: hi + span * padFrac };
+  }
+
+  // Break-even daily funding spread: round-trip cost (bp) spread over `days` holding days.
+  function breakevenDailyBp(roundtripBp, days) {
+    return days > 0 ? roundtripBp / days : null;
+  }
+
+  const api = { lastIndexAtOrBefore, ratioRows, baseInfo, rebaseRows, percentile, robustRange, breakevenDailyBp };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Calc = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

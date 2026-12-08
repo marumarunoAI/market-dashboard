@@ -116,3 +116,16 @@ class TailCoverage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Breakeven(unittest.TestCase):
+    def test_breakeven_config_only_on_measured_pairs(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "indicators.json")) as f:
+            inds = {i["id"]: i for i in json.load(f)}
+        self.assertEqual(inds["fspread_1000pepe"]["breakeven"]["roundtrip_bp"], 16.09)
+        self.assertEqual(inds["fspread_1000pepe"]["breakeven"]["sign"], 1)    # L − B: short Lighter earns positive
+        self.assertEqual(inds["fspread_wlfi"]["breakeven"]["roundtrip_bp"], 40.63)
+        self.assertEqual(inds["fspread_wlfi"]["breakeven"]["sign"], -1)       # H − B: short Binance earns negative
+        for k in ("fspread_soxl", "fspread_aster", "fspread_lit"):
+            self.assertNotIn("breakeven", inds[k])
