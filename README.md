@@ -94,5 +94,5 @@ Suggestion only (needs a decision, not implemented): an external scheduler (e.g.
 | LIT (short Aster / long Bybit) | 30.23 bp | 58.97 bp | +4.32 | 16 bp |
 
 - Fees: Lighter 0, Aster 2.5, Binance 5, Bybit 5.5 bp taker per fill (`cost_config.json`).
-- Dashboard lines use the **$1K/leg** cost. Sign = side of the chart where the carry earns: SOXL L−A, ASTER A−Y and LIT A−Y are all short first / long second → positive.
+- Dashboard lines use the **$1K/leg** cost. The dotted lines have no right-axis label (five labels overlapped); their values are listed in the legend line "BE Nd (dotted)" and in the toolbar. Sign = side of the chart where the carry earns: SOXL L−A, ASTER A−Y and LIT A−Y are all short first / long second → positive.
 - Holding days needed at recent funding (30d / 90d avg): SOXL 3.1 / 4.6, ASTER 2.6 / 5.4, LIT 8.9 / 8.5 ($1K per leg).

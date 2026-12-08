@@ -353,8 +353,10 @@ function render() {
     }
     for (const x of beLevels) {
       firstFs?.createPriceLine?.({
-        price: x.level, color: x.ind.color, lineWidth: 1, lineStyle: LWC.LineStyle.Dotted, axisLabelVisible: true,
-        title: `${x.ind.name} BE ${state.fsBEDays}d`,
+        price: x.level, color: x.ind.color, lineWidth: 1, lineStyle: LWC.LineStyle.Dotted,
+        // no axis label / title on the right edge: five break-even levels sit close together and their
+        // labels overlapped. The values are listed in the legend ("BE 7d: …") and the toolbar instead.
+        axisLabelVisible: false, title: '',
       });
     }
   }
@@ -434,7 +436,15 @@ function render() {
     };
     const t = hoverT ?? Math.max(...series.map(([, s]) => lastVisible(s.data()) ?? -Infinity));
     const baseTxt = state.baseTime != null ? `<span class="when">base ${fmtDate(state.baseTime)}</span> ` : '';
-    legend.innerHTML = baseTxt + (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ');
+    let beTxt = '';
+    if (state.fsBE && fundingOn().length) {
+      const lv = fsBreakevenLevels();
+      if (lv.length) {
+        beTxt = `<div class="be-legend"><span class="when">BE ${state.fsBEDays}d (dotted):</span> ` + lv.map(x =>
+          `<span style="color:${x.ind.color}">${esc(x.ind.name)} ${x.level >= 0 ? '+' : ''}${x.level.toFixed(2)} bp</span>`).join(' &nbsp; ') + '</div>';
+      }
+    }
+    legend.innerHTML = baseTxt + (Number.isFinite(t) ? `<span class="when">${fmtTime(t)}${hoverT == null ? ' (latest)' : ''}</span> ` : '') + parts.join(' &nbsp; ') + beTxt;
   };
   chart.subscribeCrosshairMove(showLegend);
   chart.subscribeClick((param) => {
