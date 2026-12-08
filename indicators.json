@@ -19,7 +19,10 @@
    "breakeven": {"roundtrip_bp": 16.09, "sign": 1, "leg_usd": 1000, "direction": "short Lighter / long Binance"}},
   {"id": "fspread_wlfi",     "name": "WLFI H−B",     "source": "fspread", "symbol": "WLFI",     "category": "Funding spread", "scale": "fspread", "venues": "Hyperliquid − Binance",
    "breakeven": {"roundtrip_bp": 40.63, "sign": -1, "leg_usd": 1000, "direction": "short Binance / long Hyperliquid"}},
-  {"id": "fspread_soxl",     "name": "SOXL L−A",     "source": "fspread", "symbol": "SOXL",     "category": "Funding spread", "scale": "fspread", "venues": "Lighter − Aster"},
-  {"id": "fspread_aster",    "name": "ASTER A−Y",    "source": "fspread", "symbol": "ASTER",    "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit"},
-  {"id": "fspread_lit",      "name": "LIT A−Y",      "source": "fspread", "symbol": "LIT",      "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit"}
+  {"id": "fspread_soxl",     "name": "SOXL L−A",     "source": "fspread", "symbol": "SOXL",     "category": "Funding spread", "scale": "fspread", "venues": "Lighter − Aster",
+   "breakeven": {"roundtrip_bp": 18.56, "sign": 1, "leg_usd": 1000, "direction": "short Lighter / long Aster", "note": "sampled while US cash market closed"}},
+  {"id": "fspread_aster",    "name": "ASTER A−Y",    "source": "fspread", "symbol": "ASTER",    "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit",
+   "breakeven": {"roundtrip_bp": 26.1, "sign": 1, "leg_usd": 1000, "direction": "short Aster / long Bybit"}},
+  {"id": "fspread_lit",      "name": "LIT A−Y",      "source": "fspread", "symbol": "LIT",      "category": "Funding spread", "scale": "fspread", "venues": "Aster − Bybit",
+   "breakeven": {"roundtrip_bp": 30.23, "sign": 1, "leg_usd": 1000, "direction": "short Aster / long Bybit"}}
 ]

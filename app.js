@@ -258,7 +258,7 @@ function drawFsTools() {
   const lv = fsBreakevenLevels();
   document.getElementById('fsInfo').textContent = !on ? '' :
     (state.fsBE
-      ? (lv.length ? 'break-even/day: ' + lv.map(x => `${x.ind.name} ${x.level >= 0 ? '+' : ''}${x.level.toFixed(2)} bp (${x.ind.breakeven.roundtrip_bp} bp round trip ÷ ${state.fsBEDays}d)`).join(' · ')
+      ? (lv.length ? 'break-even/day: ' + lv.map(x => `${x.ind.name} ${x.level >= 0 ? '+' : ''}${x.level.toFixed(2)} bp (${x.ind.breakeven.roundtrip_bp} bp round trip ÷ ${state.fsBEDays}d${x.ind.breakeven.note ? '; ' + x.ind.breakeven.note : ''})`).join(' · ')
                    : 'no measured round-trip cost for the enabled pairs')
       : '');
 }

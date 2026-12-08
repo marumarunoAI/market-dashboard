@@ -79,3 +79,20 @@ Suggestion only (needs a decision, not implemented): an external scheduler (e.g.
   - Only 1000PEPE and WLFI have measured costs, so only they get lines (fields `breakeven` in `indicators.json`); SOXL, ASTER and LIT draw none.
   - Assumptions: slippage from 8 public order-book snapshots (Taipei 06:54–07:05, median), taker fees from `cost_config.json`, no transfer/withdrawal costs, no basis PnL, cost spread evenly over N days. Larger legs cost more (1000PEPE $10K 23.6 bp, WLFI $10K 61.0 bp).
 - Settings (clip, break-even, N) are remembered in this browser (localStorage) with the other preferences.
+
+## Funding spread break-even: SOXL / ASTER / LIT added (2026-12-08)
+- **Method:** same as the round 6 `slippage_scan.py` (public order books, read-only, taker): entry = walk the short leg's bids + long leg's asks vs each mid, exit = opposite sides, round trip = entry + exit + taker fees on all 4 fills. 8 snapshots, Taipei **2026-12-08 09:02–09:12**, median. Script: `carry/execution/slippage_extra/scan_extra.py`, break-even: `breakeven_extra.py` (in the arb-diagnosis workspace).
+- **Bybit:** the official public host `api.bybit.com` answered 200 from the box, so ASTER and LIT have Bybit books (no alternate host used).
+- **SOXL caveat:** all samples were taken while the **US cash equity market was closed** (Tue 09:0x Taipei = Mon 20:0x New York). Lighter/Aster stock-perp books can be thinner or wider off-hours, so the SOXL cost may not represent US trading hours.
+
+| pair (carry direction) | round trip $1K/leg | round trip $10K/leg | 7-day break-even, $1K (bp/day) | fees in round trip |
+|---|---|---|---|---|
+| 1000PEPE (short Lighter / long Binance) | 16.09 bp | 23.63 bp | +2.30 | 10 bp |
+| WLFI (short Binance / long Hyperliquid) | 40.63 bp | 60.97 bp | −5.80 | 19 bp |
+| SOXL (short Lighter / long Aster), US closed | 18.56 bp | 20.95 bp | +2.65 | 5 bp |
+| ASTER (short Aster / long Bybit) | 26.10 bp | 54.00 bp | +3.73 | 16 bp |
+| LIT (short Aster / long Bybit) | 30.23 bp | 58.97 bp | +4.32 | 16 bp |
+
+- Fees: Lighter 0, Aster 2.5, Binance 5, Bybit 5.5 bp taker per fill (`cost_config.json`).
+- Dashboard lines use the **$1K/leg** cost. Sign = side of the chart where the carry earns: SOXL L−A, ASTER A−Y and LIT A−Y are all short first / long second → positive.
+- Holding days needed at recent funding (30d / 90d avg): SOXL 3.1 / 4.6, ASTER 2.6 / 5.4, LIT 8.9 / 8.5 ($1K per leg).

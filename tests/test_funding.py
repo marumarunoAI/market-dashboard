@@ -127,5 +127,9 @@ class Breakeven(unittest.TestCase):
         self.assertEqual(inds["fspread_1000pepe"]["breakeven"]["sign"], 1)    # L − B: short Lighter earns positive
         self.assertEqual(inds["fspread_wlfi"]["breakeven"]["roundtrip_bp"], 40.63)
         self.assertEqual(inds["fspread_wlfi"]["breakeven"]["sign"], -1)       # H − B: short Binance earns negative
+        # added 2026-12-08 09:02–09:12 Taipei order-book scan (SOXL during US cash-market close)
+        self.assertEqual(inds["fspread_soxl"]["breakeven"]["roundtrip_bp"], 18.56)
+        self.assertEqual(inds["fspread_aster"]["breakeven"]["roundtrip_bp"], 26.1)
+        self.assertEqual(inds["fspread_lit"]["breakeven"]["roundtrip_bp"], 30.23)
         for k in ("fspread_soxl", "fspread_aster", "fspread_lit"):
-            self.assertNotIn("breakeven", inds[k])
+            self.assertEqual(inds[k]["breakeven"]["sign"], 1)        # plotted A − B matches short A / long B
