@@ -13,19 +13,19 @@
  },
  "gold": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "dxy": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "usdbroad": {
   "ok": true,
@@ -33,15 +33,15 @@
  },
  "fed": {
   "ok": true,
-  "last": "2026-12-08"
+  "last": "2026-12-09"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "us10y": {
   "ok": true,
@@ -49,35 +49,35 @@
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-12-08"
+  "last": "2026-12-09"
  },
  "vix": {
   "ok": true,
   "last": "2026-12-10"
  },
- "_fetched_at": "2026-12-10T15:57Z",
+ "_fetched_at": "2026-12-11T05:56Z",
  "_fred_mode": "api",
  "fspread_1000pepe": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "fspread_wlfi": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "fspread_soxl": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "fspread_aster": {
   "ok": true,
   "last": "2026-12-07",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1762358269000&endTime=1796918269000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1762408567000&endTime=1796968567000&limit=200: HTTP Error 403: Forbidden"
  },
  "fspread_lit": {
   "ok": true,
   "last": "2026-12-07",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1762358269000&endTime=1796918269000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1762408567000&endTime=1796968567000&limit=200: HTTP Error 403: Forbidden"
  },
- "_funding_fetched_at": "2026-12-10T15:58Z"
+ "_funding_fetched_at": "2026-12-11T05:57Z"
 }
