@@ -1,7 +1,7 @@
 {
  "spx": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "nvda": {
   "ok": true,
@@ -9,7 +9,7 @@
  },
  "ndx": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "gold": {
   "ok": true,
@@ -17,11 +17,11 @@
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-12-11"
+  "last": "2026-12-12"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-12-11"
+  "last": "2026-12-12"
  },
  "dxy": {
   "ok": true,
@@ -33,51 +33,51 @@
  },
  "fed": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "us10y": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-12-09"
+  "last": "2026-12-10"
  },
  "vix": {
   "ok": true,
   "last": "2026-12-11"
  },
- "_fetched_at": "2026-12-11T09:28Z",
+ "_fetched_at": "2026-12-12T01:35Z",
  "_fred_mode": "api",
  "fspread_1000pepe": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "fspread_wlfi": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "fspread_soxl": {
   "ok": true,
-  "last": "2026-12-10"
+  "last": "2026-12-11"
  },
  "fspread_aster": {
   "ok": true,
   "last": "2026-12-07",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1762421295000&endTime=1796981295000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1762479338000&endTime=1797039338000&limit=200: HTTP Error 403: Forbidden"
  },
  "fspread_lit": {
   "ok": true,
   "last": "2026-12-07",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1762421295000&endTime=1796981295000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1762479338000&endTime=1797039338000&limit=200: HTTP Error 403: Forbidden"
  },
- "_funding_fetched_at": "2026-12-11T09:29Z"
+ "_funding_fetched_at": "2026-12-12T01:36Z"
 }
