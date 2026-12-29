@@ -1,15 +1,15 @@
 {
  "spx": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "nvda": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "ndx": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "gold": {
   "ok": true,
@@ -33,51 +33,51 @@
  },
  "fed": {
   "ok": true,
-  "last": "2026-12-25"
+  "last": "2026-12-28"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "us10y": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-12-24"
+  "last": "2026-12-28"
  },
  "vix": {
   "ok": true,
   "last": "2026-12-29"
  },
- "_fetched_at": "2026-12-29T12:41Z",
+ "_fetched_at": "2026-12-29T22:15Z",
  "_fred_mode": "api",
  "fspread_1000pepe": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "fspread_wlfi": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "fspread_soxl": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "fspread_aster": {
   "ok": true,
   "last": "2026-12-24",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1763988089000&endTime=1798548089000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1764022525000&endTime=1798582525000&limit=200: HTTP Error 403: Forbidden"
  },
  "fspread_lit": {
   "ok": true,
   "last": "2026-12-24",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1763988089000&endTime=1798548089000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1764022525000&endTime=1798582525000&limit=200: HTTP Error 403: Forbidden"
  },
- "_funding_fetched_at": "2026-12-29T12:42Z"
+ "_funding_fetched_at": "2026-12-29T22:16Z"
 }
