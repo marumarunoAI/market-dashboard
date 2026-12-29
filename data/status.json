@@ -17,11 +17,11 @@
  },
  "btc_backfill": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "eth_backfill": {
   "ok": true,
-  "last": "2026-12-28"
+  "last": "2026-12-29"
  },
  "dxy": {
   "ok": true,
@@ -29,19 +29,19 @@
  },
  "usdbroad": {
   "ok": true,
-  "last": "2026-12-18"
+  "last": "2026-12-24"
  },
  "fed": {
   "ok": true,
-  "last": "2026-12-22"
+  "last": "2026-12-25"
  },
  "t10y2y": {
   "ok": true,
-  "last": "2026-12-24"
+  "last": "2026-12-28"
  },
  "t10y3m": {
   "ok": true,
-  "last": "2026-12-24"
+  "last": "2026-12-28"
  },
  "us10y": {
   "ok": true,
@@ -49,13 +49,13 @@
  },
  "dgs10": {
   "ok": true,
-  "last": "2026-12-22"
+  "last": "2026-12-24"
  },
  "vix": {
   "ok": true,
   "last": "2026-12-28"
  },
- "_fetched_at": "2026-12-28T19:09Z",
+ "_fetched_at": "2026-12-29T03:00Z",
  "_fred_mode": "api",
  "fspread_1000pepe": {
   "ok": true,
@@ -72,12 +72,12 @@
  "fspread_aster": {
   "ok": true,
   "last": "2026-12-24",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1763924967000&endTime=1798484967000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=ASTERUSDT&startTime=1763953259000&endTime=1798513259000&limit=200: HTTP Error 403: Forbidden"
  },
  "fspread_lit": {
   "ok": true,
   "last": "2026-12-24",
-  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1763924967000&endTime=1798484967000&limit=200: HTTP Error 403: Forbidden"
+  "note": "Bybit: https://api.bybit.nl/v5/market/funding/history?category=linear&symbol=LITUSDT&startTime=1763953259000&endTime=1798513259000&limit=200: HTTP Error 403: Forbidden"
  },
- "_funding_fetched_at": "2026-12-28T19:10Z"
+ "_funding_fetched_at": "2026-12-29T03:02Z"
 }
